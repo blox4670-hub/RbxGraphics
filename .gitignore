@@ -1,0 +1,11 @@
+.gradle/
+build/
+local.properties
+.idea/
+__pycache__/
+*.apk
+*.jks
+*.keystore
+*.log
+.env
+diagnostico.txt

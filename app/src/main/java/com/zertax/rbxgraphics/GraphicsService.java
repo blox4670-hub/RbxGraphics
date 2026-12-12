@@ -1,0 +1,64 @@
+package com.zertax.rbxgraphics;
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.util.concurrent.TimeUnit;
+import org.json.JSONObject;
+import android.os.RemoteException;
+import java.util.regex.*;
+
+/** The Shizuku service exposes only fixed Roblox operations, not arbitrary shell execution. */
+public final class GraphicsService extends IGraphicsService.Stub {
+ private static final File CONFIG=new File("/data/local/tmp/ClientAppSettings.json");
+ private String layer; private long lastFrame;
+ public GraphicsService(){}
+ @Override public void destroy(){System.exit(0);}
+ private static RemoteException error(Exception e){return new RemoteException(e.toString());}
+ private static String run(String... args) throws Exception {
+  Process p=new ProcessBuilder(args).redirectErrorStream(true).start();
+  ByteArrayOutputStream b=new ByteArrayOutputStream();
+  Thread reader=new Thread(()->{try(InputStream in=p.getInputStream()){byte[] buf=new byte[4096];int n;while((n=in.read(buf))!=-1){if(b.size()<1_000_000)b.write(buf,0,n);}}catch(IOException ignored){}});
+  reader.start(); if(!p.waitFor(8,TimeUnit.SECONDS)){p.destroyForcibly();reader.join(500);throw new IOException("Comando agotó el tiempo");} reader.join(1000);
+  String out=new String(b.toByteArray(),StandardCharsets.UTF_8); if(p.exitValue()!=0)throw new IOException(out.trim()); return out;
+ }
+ @Override public String readConfig() throws RemoteException {try{if(!CONFIG.exists())return null; if(CONFIG.length()>65536)throw new IOException("Configuración demasiado grande");try(InputStream in=new FileInputStream(CONFIG)){ByteArrayOutputStream out=new ByteArrayOutputStream();byte[] b=new byte[4096];int n;while((n=in.read(b))!=-1)out.write(b,0,n);return out.toString("UTF-8");}}catch(Exception e){throw error(e);}}
+ private String write(String json) throws Exception {
+  // The current file is backed up by the app before replacement.
+  if(json==null){if(CONFIG.exists()&&!CONFIG.delete())throw new IOException("No se pudo restaurar el estado sin archivo");}
+  else {if(json.length()>65536)throw new IOException("Archivo demasiado grande"); try(FileOutputStream f=new FileOutputStream(CONFIG)){f.write(json.getBytes(StandardCharsets.UTF_8));} if(!json.equals(readConfig()))throw new IOException("No se pudo verificar el archivo");}
+  run("/system/bin/am","force-stop","com.roblox.client"); layer=null; return json==null?"Restaurado: sin archivo":"Archivo guardado y verificado. Roblox cerrado.";
+ }
+ @Override public synchronized String applyConfig(String api,int min,int max,boolean gray,int msaa,int texture,int targetFps,int lod) throws RemoteException {try{
+  if(!api.equals("auto")&&!api.equals("vulkan")&&!api.equals("opengl"))throw new IllegalArgumentException("API inválida");
+  if((!(min==-1&&max==-1)&&(min<0||max<min||max>1000))||!(msaa==0||msaa==1||msaa==2||msaa==4||msaa==8)||texture< -1||texture>3)throw new IllegalArgumentException("Valores inválidos");
+  if(targetFps!=0&&targetFps!=60&&targetFps!=90&&targetFps!=120)throw new IllegalArgumentException("Objetivo FPS inválido");
+  if(lod<0||lod>2)throw new IllegalArgumentException("LOD inválido");
+  JSONObject j=new JSONObject(); if(!api.equals("auto")){j.put("FFlagDebugGraphicsPreferVulkan",api.equals("vulkan")?"True":"False");j.put("FFlagDebugGraphicsPreferOpenGL",api.equals("opengl")?"True":"False");}
+  if(max!=-1){j.put("FIntFRMMinGrassDistance",String.valueOf(min));j.put("FIntFRMMaxGrassDistance",String.valueOf(max));}
+  if(gray)j.put("FFlagDebugSkyGray","True");if(msaa>0)j.put("FIntDebugForceMSAASamples",String.valueOf(msaa));if(texture>=0){j.put("DFFlagTextureQualityOverrideEnabled","True");j.put("DFIntTextureQualityOverride",String.valueOf(texture));}
+  if(targetFps!=0)j.put("DFIntTaskSchedulerTargetFps",targetFps);
+  if(lod!=0){
+   int[] distances=lod==1?new int[]{125,250,375,500}:new int[]{50,100,150,200};
+   String prefix="DFIntCSGLevelOfDetailSwitchingDistance";
+   String[] suffixes={"","L12","L23","L34"};
+   for(int i=0;i<suffixes.length;i++)j.put(prefix+suffixes[i],distances[i]);
+  }
+  return write(j.toString());
+ }catch(Exception e){throw error(e);}}
+ @Override public synchronized String restoreConfig(String original) throws RemoteException {try{return write(original);}catch(Exception e){throw error(e);}}
+ private String findLayer(String list){
+  Pattern pat=Pattern.compile("SurfaceView\\[com\\.roblox\\.client/[^\\]]+\\]\\(BLAST\\)(?:#[0-9]+)?");
+  Matcher m=pat.matcher(list);String best=null;long bestId=-1;
+  while(m.find()){String s=m.group();int h=s.lastIndexOf('#');long id=h>=0?Long.parseLong(s.substring(h+1)):0;if(id>=bestId){best=s;bestId=id;}}return best;
+ }
+ @Override public synchronized String readFrameData() throws RemoteException {try{
+  if(layer!=null){String data=run("/system/bin/dumpsys","SurfaceFlinger","--latency",layer);FrameMath.Sample sample=FrameMath.parse(data);if(sample!=null&&sample.latest!=lastFrame){lastFrame=sample.latest;return data;}}
+  layer=findLayer(run("/system/bin/dumpsys","SurfaceFlinger","--list"));if(layer==null)return "";
+  String data=run("/system/bin/dumpsys","SurfaceFlinger","--latency",layer);FrameMath.Sample sample=FrameMath.parse(data);if(sample!=null)lastFrame=sample.latest;return data;
+ }catch(Exception e){layer=null;throw error(e);}}
+ @Override public String readRenderer() throws RemoteException{try{
+  String pid=run("/system/bin/pidof","-s","com.roblox.client").trim();if(!pid.matches("[0-9]+"))return "Roblox no está abierto";
+  String logs=run("/system/bin/logcat","-d","--pid="+pid,"-s","Roblox");String result="API aún no identificada";
+  for(String line:logs.split("\\R")){if(line.contains("Vulkan Device:")&&!line.contains("Vendor")&&!line.contains("Driver")&&!line.contains("API"))result="Vulkan · "+line.substring(line.indexOf("Vulkan Device:")+14).trim();if(line.contains("GL Version:"))result=line.substring(line.indexOf("GL Version:")+12).trim();}return result;
+ }catch(Exception e){return "Sin datos de renderizado";}}
+ @Override public String readGraphicsLog(){return DiagnosticLog.read();}
+}

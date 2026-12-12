@@ -1,0 +1,16 @@
+reset ^RenderView (?:created|destroyed)
+surface ^(?:Window size:|.*with renderbuffer)\s*(\d{1,6})x(\d{1,6})\b
+target ^SceneManager: resizing main targets to (\d{1,6})x(\d{1,6})\b
+gl ^GL Version:\s*(OpenGL ES [\d.]+)(?:\s+build\s+(\S+))?
+gpu ^GL Renderer:\s*(.+)
+vk ^Vulkan Device:\s*(?!(?:Driver|Vendor|API)\b)(\S.*)
+driver ^Vulkan (?:Device:\s*)?Driver(?: Version)?(?:\s*[:=]\s*|\s+)(\S.*)
+off \bdisabling (SuperHQ|HQ) shaders\b
+on \benabling (SuperHQ|HQ) shaders\b
+state ^(SuperHQ|HQ) shaders(?: are|:)?\s+(enabled|disabled)\b
+memory ^Video memory size:\s*(\d{1,15})(?: bytes)?$
+loaded ^Loaded (\d{1,8}) shaders from pack\b
+level ^(?:FRM[ :]+)?(?:FRMQualityLevel|(?:internal )?(?:graphics )?quality ?level|FRM quality)\s*(?:[:=]|(?:changed|updated|set)(?: from \d+)? to)\s*([1-9]|1\d|2[01])$
+ext ^Ext:.*\bGL_(?:EXT|IMG)_multisampled_render_to_texture2?\b
+max ^(?:Caps:\s*)?(?:GL_MAX_SAMPLES|Max MSAA samples|MSAA max samples)\s*[:=]?\s*(1|2|4|8|16|32|64)\b
+active ^(?:Active MSAA|MSAA samples|MSAA active samples)\s*[:=]\s*(0|1|2|4|8|16|32|64)x?$
