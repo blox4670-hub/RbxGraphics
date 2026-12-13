@@ -12,7 +12,7 @@ final class DiagnosticLog {
     private static final Pattern GRAPHICS = Pattern.compile(
         "::(?:Graphics|FRM|Render|Quality|Gfx|Vulkan|OpenGL)", Pattern.CASE_INSENSITIVE);
     private static final Pattern DIRECT = Pattern.compile(
-        "^(?:RenderView |GL (?:Renderer|Version):|Vulkan (?:Device|Driver)|Vulkan: |Terrain TextureAtlas |(?:Active |Effective )?Texture quality|.*PowerVR caps:|Window size:|"
+        "^(?:RenderView |GL[ _](?:Renderer|Version)[:=]|Vulkan (?:Device|Driver)|Vulkan: |Terrain TextureAtlas |(?:Active |Effective )?Texture quality|.*PowerVR caps:|Window size:|"
         + "SceneManager: resizing|Video memory size:|Loaded \\d+ shaders|Excluded |"
         + "Ext: GL_|(?:Super)?HQ shaders|FRM|MSAA|Quality ?level|Graphics quality level)", Pattern.CASE_INSENSITIVE);
     private static final Pattern LEVEL = Pattern.compile(
@@ -104,12 +104,46 @@ final class DiagnosticLog {
         } finally { p.destroyForcibly(); }
     }
 
-    static String read() {
+    // Keep only bounded graphics observations in service memory, never raw Logcat.
+    private static String owner="", saved="";
+    private static final Pattern KEEP=Pattern.compile(
+        "^(RenderView (?:created|destroyed)|GL[ _](?:Version|Renderer)|Vulkan Device|Vulkan Driver|"
+        +"Window size|Vulkan: (?:swapchain images|resizing window|creating framebuffer)|SceneManager: resizing|"
+        +"Terrain TextureAtlas|Video memory size|Loaded [0-9]+ shaders|Active MSAA|MSAA samples|"
+        +"(?:Active |Effective )?Texture quality|qualityLevel|(?:Super)?HQ shaders|PowerVR caps:)",
+        Pattern.CASE_INSENSITIVE);
+
+    static synchronized String remember(String pid,String fresh) {
+        if (!pid.equals(owner)) { saved=""; owner=pid; }
+        String merged=saved+fresh;
+        java.util.Map<String,String> last=new java.util.LinkedHashMap<>();
+        for(String line:merged.split("\n")){
+            Matcher m=KEEP.matcher(line);
+            if(!m.find() || line.length()>300 || line.contains("://") || line.contains("&"))continue;
+            String key=m.group(1).toLowerCase(java.util.Locale.ROOT);
+            if(key.equals("renderview created"))last.clear();
+            if(key.startsWith("loaded "))key="loaded";
+            if(key.equals("vulkan device") && line.matches("(?i)Vulkan Device:\\s*(?:Vendor|Driver|API)\\b.*"))continue;
+            last.remove(key);
+            last.put(key,line);
+        }
+        String prior=saved;
+        saved=last.isEmpty()?"":String.join("\n",last.values())+"\n";
+        return prior+fresh;
+    }
+
+    static synchronized String read() {
         try {
             String pid = query(null);
-            String result = query(pid);
+            String result;
+            try { result = query(pid); }
+            catch (IllegalStateException e) {
+                if (!owner.equals(pid) || saved.isEmpty() ||
+                        !(e.getMessage().startsWith("Logcat vacío") || e.getMessage().startsWith("Logcat contiene"))) throw e;
+                result="";
+            }
             if (!pid.equals(query(null))) throw new IllegalStateException("Roblox se reinició. Actualiza otra vez.");
-            return result;
+            return remember(pid,result);
         } catch (TimeoutException e) {
             throw new IllegalStateException("Tiempo agotado al consultar PID o Logcat.");
         } catch (InterruptedException e) {

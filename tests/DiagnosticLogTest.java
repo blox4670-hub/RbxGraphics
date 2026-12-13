@@ -27,6 +27,10 @@ public class DiagnosticLogTest {
     public static void main(String[] args) throws Exception {
         GraphicsReport parser = new GraphicsReport(new FileInputStream("app/src/main/assets/graphics.rules"));
         String raw = Files.readString(Paths.get("tests/fixtures/graphics-synthetic.txt"));
+        DiagnosticLog.remember("11", filter("GL_VERSION=OpenGL ES 3.2\n[FLog::Graphics] unrelated secret"));
+        String cached=DiagnosticLog.remember("11","qualityLevel=4\n");
+        require(!cached.contains("secret") && parser.diagnostic(cached).contains("OpenGL ES 3.2"));
+        require(!DiagnosticLog.remember("12","qualityLevel=4\n").contains("OpenGL"));
         String paused = raw.substring(0, raw.indexOf("RenderView created[7]"));
         String historical = parser.diagnostic(filter(paused));
         require(historical.contains("Datos históricos") && historical.contains("PowerVR")

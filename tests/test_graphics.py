@@ -22,6 +22,8 @@ class GraphicsTest(unittest.TestCase):
                         'app/src/main/java/com/zertax/rbxgraphics/StartupDetector.java',
                         'app/src/main/java/com/zertax/rbxgraphics/FrameMath.java', 'tests/FrameMathTest.java',
                         'tests/StartupDetectorTest.java',
+                        'app/src/main/java/com/zertax/rbxgraphics/GameAudio.java', 'tests/GameAudioTest.java',
+                        'app/src/main/java/com/zertax/rbxgraphics/Benchmark.java', 'tests/BenchmarkTest.java',
                         'app/src/main/java/com/zertax/rbxgraphics/AudioClip.java', 'tests/AudioClipTest.java',
                         'tests/GraphicsReportTest.java', 'tests/DiagnosticLogTest.java'], cwd=ROOT, check=True)
 
@@ -39,11 +41,22 @@ class GraphicsTest(unittest.TestCase):
         subprocess.run(['java', '-cp', self.tmp.name, 'com.zertax.rbxgraphics.DiagnosticLogTest'],
                        cwd=ROOT, check=True)
 
+    def test_game_audio(self):
+        subprocess.run(["java", "-cp", self.tmp.name, "com.zertax.rbxgraphics.GameAudioTest"], check=True)
+
     def test_audio_clip(self):
         subprocess.run(["java", "-cp", self.tmp.name, "com.zertax.rbxgraphics.AudioClipTest"], check=True)
 
     def test_startup(self):
         subprocess.run(["java", "-cp", self.tmp.name, "com.zertax.rbxgraphics.StartupDetectorTest"], check=True)
+
+    def test_benchmark(self):
+        subprocess.run(["java", "-cp", self.tmp.name, "com.zertax.rbxgraphics.BenchmarkTest"], check=True)
+
+    def test_api_variants(self):
+        self.check_both("GL_VERSION = OpenGL ES 3.1", "API · OpenGL ES 3.1")
+        self.check_both("Vulkan Device Name: Test GPU", "API · Vulkan")
+        self.check_both("Vulkan Device: API 1.2", "API · Desconocido")
 
     def test_frame_math(self):
         subprocess.run(['java', '-cp', self.tmp.name, 'com.zertax.rbxgraphics.FrameMathTest'], check=True)

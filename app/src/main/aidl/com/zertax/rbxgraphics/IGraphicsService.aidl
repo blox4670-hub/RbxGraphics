@@ -8,4 +8,7 @@ interface IGraphicsService {
  String readRenderer() = 4;
  String readGraphicsLog() = 5;
  String readPlaybackState() = 6;
+ String gameMode() = 7;
+ void selectMode(String expected, String mode) = 8;
+ boolean hasGameAudio(String pid) = 9;
 }

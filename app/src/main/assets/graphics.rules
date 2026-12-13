@@ -1,9 +1,9 @@
 reset ^RenderView (?:created|destroyed)
 surface ^(?:Window size:|Vulkan: (?:swapchain images .*? size|resizing window framebuffer to|creating framebuffer)|.*with renderbuffer)\s*(\d{1,6})x(\d{1,6})\b
 target ^SceneManager: resizing main targets to (\d{1,6})x(\d{1,6})\b
-gl ^GL Version:\s*(OpenGL ES [\d.]+)(?:\s+build\s+(\S+))?
-gpu ^GL Renderer:\s*(.+)
-vk ^Vulkan Device:\s*(?!(?:Driver|Vendor|API)\b)(\S.*)
+gl ^GL[ _]Version\s*[:=]\s*(OpenGL ES [\d.]+)(?:\s+build\s+(\S+))?
+gpu ^GL[ _]Renderer\s*[:=]\s*(.+)
+vk ^Vulkan Device(?: Name)?\s*[:=]\s*(?!(?:Driver|Vendor|API|ID|Type|Version|Name:)\b)(\S.*)
 driver ^Vulkan (?:Device:\s*)?Driver(?: Version)?(?:\s*[:=]\s*|\s+)(\S.*)
 off \bdisabling (SuperHQ|HQ) shaders\b
 on \benabling (SuperHQ|HQ) shaders\b

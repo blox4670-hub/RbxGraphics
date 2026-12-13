@@ -4,9 +4,49 @@ import java.util.regex.Pattern;
 
 /** One instance per launch. Never infer gameplay from FPS or physical rotation. */
 final class StartupDetector {
-    enum Action { WAIT, PLAY, FADE, PAUSE, UNKNOWN, STOP }
+    enum Action { WAIT, PLAY, REDUCE, FADE, PAUSE, UNKNOWN, STOP }
     private String pid;
-    private boolean inGame;
+    private boolean inGame, confirmed;
+    private int activeSamples, quietSamples;
+    private boolean reduced;
+    private int loadingPolls;
+
+    // Keep Logcat at its usual cadence. After the first four observations,
+    // sample audio only once every three polls. Skips are not negative evidence.
+    boolean pollAudio(String sample,boolean enabled) {
+        if(!needsAudio(sample,enabled)){
+            loadingPolls=0;
+            return false;
+        }
+        int count=loadingPolls++;
+        return count<4 || count%3==0;
+    }
+
+    boolean needsAudio(String sample,boolean enabled) {
+        return enabled && !confirmed && sample.matches("[0-9]+ LOADING");
+    }
+
+    Action music(String sample,long elapsed,boolean enabled,Boolean active) {
+        Action action=update(sample,elapsed);
+        if(enabled && !confirmed && action==Action.PAUSE && (sample.endsWith(" RETURN") || sample.endsWith(" MENU")))
+            return reduced?Action.REDUCE:Action.PLAY;
+        if(!enabled || action!=Action.FADE || confirmed){
+            activeSamples=quietSamples=0;
+            reduced=false;
+            return action;
+        }
+        // A sound by itself never changes the detector state. Require two
+        // consecutive observations in the loading state, in both directions.
+        if(active==null)return reduced?Action.REDUCE:Action.PLAY;
+        if(active){
+            quietSamples=0;
+            if(++activeSamples>=2)reduced=true;
+        }else{
+            activeSamples=0;
+            if(++quietSamples>=2)reduced=false;
+        }
+        return reduced?Action.REDUCE:Action.PLAY;
+    }
     private long menuSince = -1;
     private int failures;
 
@@ -24,10 +64,20 @@ final class StartupDetector {
     }
 
     static String signal(String logs, String pid) {
-        String state = "OPEN";
-        boolean leave = false, portrait = false;
-        Pattern own = Pattern.compile("^\\S+\\s+\\S+\\s+" + Pattern.quote(pid) + "\\s+\\d+\\s+\\w\\s+");
-        for (String line : logs.split("\\n")) {
+        Events events=new Events(pid);
+        for(String line:logs.split("\n"))events.accept(line);
+        return events.state();
+    }
+
+    // Retain only state, not messages or identifiers from the log.
+    static final class Events {
+        private String state="OPEN";
+        private boolean leave,portrait;
+        private final Pattern own;
+        Events(String pid){
+            own=Pattern.compile("^\\s*\\S+\\s+\\S+\\s+"+Pattern.quote(pid)+"\\s+\\d+\\s+\\w\\s+");
+        }
+        synchronized void accept(String line){
             if (line.contains("wm_set_requested_orientation:") &&
                     line.contains(",com.roblox.client/.ActivityNativeMain]")) {
                 // The G54 requests SENSOR_LANDSCAPE on entry. Portrait alone is ambiguous.
@@ -39,15 +89,15 @@ final class StartupDetector {
                     // A connected game may itself request portrait mode.
                     if (state.equals("LOADING")) state = "RETURN";
                 }
-                continue;
+                return;
             }
-            if (!own.matcher(line).find()) continue;
+            if (!own.matcher(line).find()) return;
             if (line.contains("wm_on_create_called:") && line.contains("com.roblox.client.ActivityNativeMain")) {
                 state = "OPEN";
                 portrait = leave = false;
-                continue;
+                return;
             }
-            if (!line.contains("Roblox ") && !line.contains("Roblox:")) continue;
+            if (!line.contains("Roblox ") && !line.contains("Roblox:")) return;
             if (line.contains("GameJoinUtil::joinGamePostSuccess") ||
                     line.contains("Successfully joined game") || line.contains("Connection accepted from")) {
                 state = "GAME";
@@ -65,14 +115,16 @@ final class StartupDetector {
                 leave = true;
             }
         }
-        return leave && portrait ? "MENU" : state;
+        synchronized String state(){return leave && portrait ? "MENU" : state;}
     }
 
-    int pollDelay() {
-        return menuSince >= 0 ? 250 : 900;
-    }
+    private int nextDelay=900;
+
+    int pollDelay() { return nextDelay; }
+    boolean pendingReturn(){return menuSince>=0;}
 
     Action update(String sample, long elapsed) {
+        nextDelay=900;
         if (sample.equals("AWAY") && pid != null) return Action.STOP;
         int split = sample.indexOf(' ');
         if (split < 1) {
@@ -88,15 +140,18 @@ final class StartupDetector {
         if (signal.equals("LOADING") || signal.equals("GAME") || signal.equals("TRANSFER")) {
             menuSince = -1;
             inGame = true;
-            return signal.equals("LOADING") ? Action.FADE : Action.PAUSE;
+            if(!signal.equals("LOADING"))confirmed=true;
+            return confirmed ? Action.PAUSE : Action.FADE;
         }
         // A short app-shell transition can also occur between experiences.
-        if (inGame && (signal.equals("MENU") || signal.equals("RETURN"))) {
+        if (inGame && (signal.equals("MENU") || (!confirmed && signal.equals("RETURN")))) {
             if (menuSince < 0) menuSince = elapsed;
-            if (elapsed-menuSince >= (signal.equals("MENU") ? 200 : 650)) {
+            long remaining=(signal.equals("MENU") ? 200 : 650)-(elapsed-menuSince);
+            if (remaining<=0) {
                 inGame=false;
+                confirmed=false;
                 menuSince=-1;
-            }
+            }else nextDelay=(int)Math.min(250,remaining);
         } else menuSince = -1;
         return inGame ? Action.PAUSE : Action.PLAY;
     }

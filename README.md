@@ -1,17 +1,49 @@
-# RbxGraphics · 0.1.6-alpha (versionCode 7)
+# RbxGraphics · 0.1.7-alpha (Android, versionCode 8)
+
+**Compilación final local, pendiente de autorización para publicar.** El APK firmado de 0.1.7 Alpha usa el certificado de 0.1.6 Alpha y permite actualizar sin desinstalar. La última publicación sigue siendo 0.1.6 Alpha. El APK de depuración tiene otra firma y no actualiza directamente la versión publicada.
 **Proyecto de Zertax para personalizar gráficos de Roblox y medir rendimiento.**
 
 RbxGraphics permite comparar el renderizado de Roblox, consultar los FPS y probar ajustes gráficos en Android mediante Shizuku o desde Linux mediante ADB. La aplicación Android también reproduce audio local en el menú. Proyecto independiente, sin afiliación a Roblox. No modifica el APK de Roblox.
 
 [Descargar 0.1.6 Alpha](https://github.com/blox4670-hub/RbxGraphics/releases/tag/v0.1.6-alpha) · [Notas de versión](CHANGELOG.md) · [Licencia MIT](LICENSE)
 
-## Instalación y uso
+## Instalación y uso de la versión publicada
 
 1. En Android 8 o posterior, descarga `RbxGraphics-0.1.6-alpha.apk` y `SHA256SUMS`. En Linux, ejecuta `sha256sum --ignore-missing -c SHA256SUMS` en esa carpeta y confirma que el APK aparece como correcto. La instalación se probó en un Moto G54.
 2. **Cambio de firma desde 0.1.5 Alpha.** Android no permite actualizar directamente entre firmas distintas. Antes de desinstalar la versión anterior, restaura los ajustes originales de Roblox desde esa versión y anota tus preferencias. La desinstalación borra los ajustes y el respaldo privado de RbxGraphics. Después instala el APK firmado de 0.1.6 Alpha.
 3. Para usar las funciones que requieren acceso al sistema, inicia [Shizuku](https://shizuku.rikka.app/download/) mediante ADB sin root y pulsa **Conectar / autorizar Shizuku**. Concede superposición y notificaciones para el contador. La vista previa de música funciona sin Shizuku.
 4. Guarda tu partida antes de aplicar cambios. RbxGraphics cierra Roblox al aplicar o restaurar. Conserva el primer respaldo hasta completar la restauración. No alternes entre Linux y Android durante esa operación.
 5. Si la batería alcanza 45 °C, se bloquea la aplicación de ajustes y se detiene el monitor. Respeta las advertencias térmicas del teléfono incluso si no hay lectura disponible.
+
+## Acceso directo en Android
+
+1. Ajusta el perfil en RbxGraphics. En **Acceso directo**, escribe un nombre y elige el icono Alpha o una imagen local. El lanzador puede recortar la imagen.
+2. Opcionalmente selecciona un sonido y pulsa **Probar sonido**. Se usan hasta tres segundos al 40 % del volumen multimedia. Este sonido es independiente de la música del menú y se reproduce antes de abrir Roblox.
+3. Pulsa **Guardar perfil y crear o actualizar acceso directo**. La primera vez, confirma la solicitud en el lanzador. Se usa un solo acceso directo y el último perfil guardado. Guardar el perfil no escribe en la configuración de Roblox hasta que lo apliques o uses el acceso directo.
+4. Guarda la partida antes de usar el acceso directo. Aplicar el perfil cierra Roblox. Con Shizuku conectado, RbxGraphics conserva el respaldo original, aplica los ajustes, verifica la escritura y abre Roblox. Si hay una medición activa, una restauración pendiente de Game Mode o una lectura de batería de 45 °C o más, se bloquea el inicio rápido. Si el archivo de sonido deja de estar disponible, se puede continuar sin él.
+
+## Benchmark en Android
+
+1. Selecciona español, inglés o portugués de Brasil. La elección se guarda en el dispositivo. Conecta Shizuku, permite la superposición y las notificaciones. Detén el monitor normal si está activo.
+2. Elige 30, 60 o 120 segundos y pulsa **Iniciar prueba**. Entra en una experiencia. Toca el contador al llegar a la escena de prueba. Otro toque pausa o reanuda la medición. Arrastra para moverlo.
+3. El tiempo avanza solo con intervalos válidos. Se descartan cargas y teletransportes reconocibles, cambios de aplicación y discontinuidades del búfer. La conexión al servidor puede preceder al final de la carga visual. Si el evento de entrada ya no está en Logcat, **¿En partida? Toca para confirmar** permite confirmar manualmente una experiencia activa. No confirmes desde el menú. Las cargas personalizadas pueden no emitir eventos, así que pausa durante ellas. Si el sistema no expone la actividad o los fotogramas, la prueba queda en espera.
+4. Vuelve a la app al finalizar. **Historial** conserva las últimas 20 pruebas completas. **Comparar con** superpone una segunda curva en naranja. **Exportar historial CSV** guarda una fila de resumen por prueba donde elijas, con fecha Unix en milisegundos, punto decimal y campos vacíos para sensores ausentes. El CSV distingue el método de extremos, el modo solicitado, las discontinuidades y la confirmación manual. Los campos nuevos quedan vacíos o desconocidos en entradas antiguas. El archivo no contiene Logcat ni identificadores del teléfono.
+
+La media divide el número de intervalos por el tiempo observado. El mínimo y el máximo se calculan sobre ventanas de aproximadamente un segundo de presentaciones de SurfaceFlinger. Las filas antiguas conservan sus extremos instantáneos. No los compares directamente entre métodos. Un intervalo corto puede reflejar variación en el instante de presentación. No se recortan las muestras al refresco nominal. El tiempo mostrado en ms es la media. Para cada Low se toma el 1 % o el 0,1 % de intervalos más largos, redondeando la cantidad hacia arriba, y se divide 1000 por su media en ms. Con menos de 1000 intervalos el 0,1 % Low depende de un solo fotograma. Se cuenta un microtirón por intervalo superior tanto a 33,33 ms como al doble de la mediana. Es una heurística.
+
+La gráfica agrupa aproximadamente un segundo medido por punto. Se muestran el máximo de temperatura de batería y el mínimo de RAM disponible del sistema. El muestreo añade carga. La prueba se cancela a los seis minutos de reloj o con batería a 45 °C. Una prueba cancelada no se guarda.
+
+Con el monitor o benchmark activo se consulta Logcat aproximadamente cada cinco segundos. Se conserva en memoria un resumen filtrado por proceso para recuperar observaciones anteriores del mismo proceso. Puede faltar el arranque si se inicia tarde o el búfer rota entre lecturas. Una lectura conservada puede ser histórica. Para comparar, repite la misma escena con la misma cámara y temperatura inicial similar, alternando A/B/A y cambiando una sola opción.
+
+### Control de FPS y restauración
+
+En el Moto G54, los objetivos de 30 y 40 FPS no limitaron a Roblox durante la sesión en curso. Los de 60 y 120 FPS quedaron sin verificar. Esta versión no ofrece límites personalizados. Cambiar Game Mode solo confirma el modo seleccionado. El benchmark mide presentaciones de fotogramas y puede diferir del contador interno de Roblox.
+
+Con el interruptor desactivado se respeta el modo actual. **Sin límite adicional · modo estándar** usa Shizuku para consultar el modo de Roblox mediante `cmd game list-modes`. Si es distinto de estándar, guarda el anterior en preferencias privadas y solicita `cmd game mode standard`. Se restablece al terminar o cancelar, incluida una parada térmica. En caso de cierre forzado o pérdida de conexión, vuelve a conectar Shizuku y pulsa **Restaurar Game Mode**. Si un tercero cambió el modo, la app evita sobrescribirlo. Si el sistema no ofrece la consulta se puede medir con el interruptor desactivado.
+
+La opción no desactiva VSync, no cambia el refresco, no modifica `game_overlay` y no evita los límites del cliente, del ahorro de energía ni de la temperatura. El modo estándar tampoco garantiza el mayor rendimiento en todos los fabricantes.
+
+[Android FPS throttling](https://developer.android.com/games/optimize/adpf/gamemode/fps-throttling) permite reducir la cadencia en sistemas compatibles desde Android 13. El valor 0 representa el predeterminado. La guía recomienda 30 o 60 FPS para 60 Hz, 30, 45 o 90 para 90 Hz y 30, 40, 60 o 120 para 120 Hz. Que el intérprete de comandos acepte un entero no prueba que el juego lo aplique. No se ofrecen objetivos arbitrarios. El monitor y el benchmark comparten una sola superposición. La música conserva su propio ciclo de reproducción y comparte consultas recientes del estado de Roblox.
 
 ## Estado de los ajustes gráficos
 
@@ -20,7 +52,12 @@ RbxGraphics permite comparar el renderizado de Roblox, consultar los FPS y proba
 | Comprobado en el G54 | Preferir OpenGL ES, cielo gris y césped del terreno | Cambió la API al activar OpenGL. El cielo y el césped se comprobaron visualmente en pruebas anteriores. No se aisló cada distancia de césped por separado. |
 | Comprobado en el G54 | Vulkan como API activa | Se observó en Logcat también en automático. El efecto adicional de pedir Vulkan queda sin aislar. |
 | Experimental | MSAA, calidad de texturas y distancias LOD de CSG | El archivo admite esas opciones. Faltan mediciones que confirmen el resultado de cada ajuste en una experiencia. |
-| Desconocido | Objetivo de FPS y nivel FRM efectivo | El cliente puede ignorar el límite solicitado. No se ofrece un control para forzar FRM. El valor de telemetría puede llegar tarde. |
+| Sin confirmar | Texturas | En pruebas previas del G54, alternar 0 y 3 o desactivar la sustitución no confirmó el nivel aplicado. El atlas no mide la calidad de cada textura. |
+| Sin confirmar | Antialiasing | Solicitar y retirar MSAA 4x no aportó una lectura de muestras activas. La capacidad de la GPU no demuestra el uso del efecto. |
+| No compatible | Materiales | Sin selector directo de calidad de materiales en la lista oficial. |
+| No compatible | Sombras | Sin control directo permitido para forzar sombras. |
+| No compatible | Posprocesamiento | Sin interruptor directo permitido para los efectos de la experiencia. |
+| Desconocido | Nivel FRM efectivo | La telemetría puede llegar tarde. El selector manual no demuestra el nivel interno. |
 | Restringido por el motor | HQ y SuperHQ | OpenGL excluyó ambos en el G54. Vulkan informó de falta de soporte HQ. No se intentan forzar. |
 
 **Privacidad.** La copia del JSON, los ajustes del editor, el permiso de lectura del audio y el resumen previo del diagnóstico permanecen en el dispositivo. No se empaquetan pistas musicales. La herramienta local opcional de captura guarda eventos filtrados en `capturas/`. Mantén fuera de Git los archivos de diagnóstico, las identificaciones de dispositivos y las claves de firma.
@@ -46,18 +83,28 @@ Usa **Importar audio local** y activa **Reproducir al abrir**. RbxGraphics conse
 
 En **Editar música**, indica segundos enteros de inicio y fin. El fin en 0 usa la duración completa. El reproductor valida el intervalo al preparar la pista. Ajusta el volumen y los fundidos de entrada y salida entre 0 y 5 segundos en pasos de 0,1 s (1 s por defecto). Los fundidos se superponen si el fragmento es muy corto. Puedes repetir el fragmento y elegir entre reiniciar al regresar al menú (predeterminado) o continuar desde la pausa. Los cambios se guardan automáticamente. **Vista previa** usa el mismo reproductor sin Shizuku y se detiene al salir de la pantalla.
 
-Conecta Shizuku antes de pulsar **Abrir Roblox**. La música espera hasta 12 segundos a que Android confirme el primer plano. Al detectar carga se inicia el fundido de salida. Las señales de juego y teletransporte mantienen el fundido sin reiniciarlo. La parada manual de la vista previa y la del servicio esperan a que termine. La pista puede seguir oyéndose durante la transición hasta cinco segundos. Una lectura incierta, la pérdida del foco de audio o salir de la pantalla de vista previa pueden interrumpirla. El reproductor solicita el foco antes de iniciar el audio, pausa si lo pierde temporalmente y lo abandona al terminar. La ganancia usa una curva cuadrática. La entrada avanza según la posición del audio. El servicio termina si otra aplicación pasa al frente, cambia el PID, fallan tres consultas seguidas, se bloquea el puente o se pulsa **Detener música**. También hay un botón en la notificación.
+Conecta Shizuku antes de pulsar **Abrir Roblox**. La música espera hasta 12 segundos a que Android confirme el primer plano. De forma predeterminada, detectar una carga inicia el fundido de salida. La confirmación de entrada o teletransporte inicia el fundido si aún no empezó. Si ya está en curso, se conserva la duración configurada y se pausa al terminar. Para volver a reproducirla se requiere un regreso estable al menú.
 
-No hay límite de duración de sesión ni de espera para volver al menú. La vigilancia consulta el estado cada 900 ms y cada 250 ms durante la confirmación del regreso, sin monitor de FPS. El reproductor suspende los temporizadores de volumen al pausar. Si no se activa el bucle, terminar el fragmento deja la pista en silencio hasta una nueva entrada y regreso al menú.
+**Reducción automática · experimental** está desactivada inicialmente. Si la activas, durante una carga indicada por Logcat la app consulta por Shizuku si hay un reproductor activo de tipo juego del proceso de Roblox en primer plano. Dos lecturas activas consecutivas reducen la música y dos inactivas permiten recuperarla. La transición dura 450 ms y se puede invertir sin saltos. **Volumen reducido** selecciona del 0 al 100 % de la ganancia de tu música, con 20 % inicial. Por ejemplo, 40 % × 20 % deja una ganancia del 8 % en el reproductor. El 100 % conserva el nivel normal durante la carga. Tras el fundido, la pista permanece en silencio en la experiencia. Los dos ajustes se guardan automáticamente.
+
+El estado de reproducción de Android puede seguir activo en el menú incluso si la pista del juego está en silencio. Esta señal por sí sola nunca confirma una entrada. Las cargas breves pueden pasar directamente al fundido de salida. Tras cuatro consultas de carga se lee el estado de audio solo una vez cada tres ciclos. Las lecturas omitidas no se cuentan como negativas. No se usa micrófono, no se graba sonido y no se modifica el volumen general de Android.
+
+En **Momentos** del Moto G54, el reproductor de Roblox siguió activo incluso con el video pausado. La app no deduce que un video suena a partir de esa señal. Si Android entrega una solicitud de reducción de foco y está activada la reducción automática, se aplica el porcentaje configurado hasta recuperar el foco. El sistema puede gestionar la reducción por su cuenta. Si no hay señal diferenciable, usa **Reducir volumen** y **Recuperar volumen** en la notificación de música. Este control dura una sesión y no reanuda una pista pausada.
+
+El reproductor solicita [foco de audio de Android](https://developer.android.com/media/optimize/audio-focus) antes de sonar, pausa con una pérdida transitoria y termina ante una pérdida permanente. También comprueba el modo de audio antes de reproducir y durante la reproducción para evitar sonar en llamadas. Un modo de comunicación de voz también puede causar una pausa. El servicio termina si otra aplicación pasa al frente, cambia el PID, fallan tres consultas seguidas, se bloquea el puente o se pulsa **Detener música**. También hay un botón en la notificación.
+
+No hay límite de duración de sesión ni de espera para volver al menú. La app sigue eventos filtrados de Logcat y comprueba el primer plano cada 900 ms más el tiempo de consulta. Un cambio de configuración adelanta la consulta. Tras una partida se requieren una señal de salida y orientación de menú estables durante 200 ms. Para una carga sin conexión confirmada se esperan 650 ms si solo hay señal de retorno por orientación. Estos tiempos no incluyen el sondeo inicial ni el arranque del reproductor. El reproductor suspende los temporizadores de volumen al pausar. Si no se activa el bucle, terminar el fragmento deja la pista en silencio hasta una nueva entrada y regreso al menú.
 
 La detección sigue siendo experimental. Tras una carga sin confirmación de conexión, el detector espera al menos 650 ms de retorno estable. Cuando hay conexión o teletransporte confirmado, el cambio a vertical por sí solo no basta. Se busca una señal adicional de salida y se esperan al menos 200 ms. Estos intervalos se suman al tiempo de consulta y al fundido de entrada. Otra carga cancela el regreso pendiente. Los registros pueden rotar, faltar o cambiar según el cliente. Si no se identifica el menú, puede mantenerse el silencio.
 
 ### Pruebas de música
 
+- Para comprobar reducción, recuperación, pérdida temporal de foco y silencio sin cambiar la aplicación instalada, ejecuta `bash tests/android/build-reduction-probe.sh`. Instala el auxiliar con `adb install -t app/build/audio-test/reduction-probe.apk`, ejecuta `adb shell am instrument -w com.zertax.rbxgraphics.reductionprobe/com.zertax.rbxgraphics.ReductionProbe` y retíralo con `adb uninstall com.zertax.rbxgraphics.reductionprobe`. Usa un archivo silencioso y preferencias de prueba independientes.
+
 - Ejecuta `python3 -B -m unittest discover -s tests` para validar recortes, fundidos, reinicio, continuación, cambios de experiencia y sesiones simuladas de una hora.
 - Para probar Android tras compilar debug con JDK 17, define `ANDROID_DEBUG_STORE_PASSWORD` en tu entorno local para la clave de pruebas y ejecuta `bash tests/android/build-probe.sh` con SDK 35 y build-tools 34.0.0. Instala la app y el APK auxiliar con `adb install -r -t app/build/audio-test/probe.apk`. Ejecuta `adb shell am instrument -w com.zertax.rbxgraphics.audioprobe/com.zertax.rbxgraphics.AudioProbe` y retira el auxiliar con `adb uninstall com.zertax.rbxgraphics.audioprobe`. La prueba usa un WAV silencioso temporal y preferencias separadas.
 - Para medir el volumen de la aplicación y los canales del mezclador sin grabar audio, añade `-e measure true` después de `am instrument -w`. Solo si se desea escuchar las dos notas de prueba, añade también `-e audible true`. La prueba emite los valores temporales en el resultado de la instrumentación, sin añadir registros al APK de usuario. La respuesta del mezclador no demuestra que una persona perciba el cambio.
-- Prueba manual pendiente en Roblox con un archivo M4A local. Entra en dos experiencias seguidas, espera más de dos minutos y vuelve al menú. Repite con reinicio desactivado. Pulsa Inicio y comprueba que MusicService desaparece de `adb shell dumpsys activity services com.zertax.rbxgraphics`.
+- Prueba manual opcional en Roblox con un archivo M4A local. Entra en dos experiencias seguidas, espera más de dos minutos y vuelve al menú. Repite con reinicio desactivado. Pulsa Inicio y comprueba que MusicService desaparece de `adb shell dumpsys activity services com.zertax.rbxgraphics`.
 
 ## Diagnóstico gráfico avanzado
 
@@ -104,11 +151,9 @@ Requisitos: Android Studio, JDK 17, Android SDK 35, Android Gradle Plugin 8.7.3 
 - Monitor: `MonitorService.java` detecta cuándo aparecen cuadros nuevos, calcula FPS, frametime y estadísticas con `FrameMath.java`, y muestra una overlay que puede detenerse desde la notificación. Se detiene preventivamente cuando la batería llega a 45 °C.
 - En Linux: `desktop.py` utiliza ADB con las mismas configuraciones, respaldo por dispositivo y cálculo de tiempos de presentación, sin dependencias extra fuera de Tkinter.
 
-## Objetivo FPS (experimental)
+## Objetivo FPS
 
-La referencia RbxFPS 1.0.0 utiliza el campo numérico `DFIntTaskSchedulerTargetFps` en el mismo JSON. Implementación propia mediante el servicio existente, sin reflexión, root ni ejecución de código ajeno. Opciones: Original (omite la clave), 60, 90 y 120. Todos los perfiles vuelven a Original; es un ajuste explícito. Se mantienen el resto de las opciones y la copia de seguridad. La lista publicada por Roblox no incluye la clave: el cliente puede ignorarla. No se intenta eludir esa restricción. Verificar con el monitor y, si aparece en Roblox, preferir su ajuste oficial de máximo de FPS. Si el teléfono alcanza 45 °C de batería o se siente demasiado caliente, cerrar el juego y dejar enfriar. No usar la opción para forzar FPS mientras se carga o se sobrecalienta.
-
-Referencia del método: RbxFPS 1.0.0, Lily Ross, licencia MIT (archivo fuente aportado por el usuario); no se ha copiado su implementación ni interfaz.
+Desde 0.1.7 Android omite `DFIntTaskSchedulerTargetFps` al aplicar ajustes porque no figura en la lista oficial. Usa el selector del juego cuando esté disponible. La herramienta de escritorio 0.1.6 conserva su opción experimental.
 
 ## Calidad geométrica CSG (LOD)
 

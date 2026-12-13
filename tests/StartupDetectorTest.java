@@ -31,7 +31,11 @@ public class StartupDetectorTest {
         check(d.update(sample(""),4000),PAUSE);
         check(d.update(sample(join+portrait),5000),PAUSE);
         check(d.update(sample(join+leave+portrait),6000),PAUSE);
-        check(d.update(sample(join+leave+portrait),6300),PLAY);
+        check(d.pollDelay(),200);
+        check(d.update(sample(join+leave+portrait),6199),PAUSE);
+        check(d.pollDelay(),1);
+        check(d.update(sample(join+leave+portrait),6200),PLAY);
+        check(d.pollDelay(),900);
         check(d.update("AWAY",9000),STOP);
         check(sample(join.replace("1234","4321")),"1234 OPEN");
         check(sample(tag+"Joining game 'a'"),"1234 LOADING");

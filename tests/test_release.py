@@ -33,3 +33,26 @@ class ReleaseTests(unittest.TestCase):
 
     def test_assets(self):
         self.assertEqual([f.name for f in (MAIN / 'assets').iterdir()], ['graphics.rules'])
+
+    def test_android_languages(self):
+        import re
+        sources = MAIN / 'java/com/zertax/rbxgraphics'
+        table = (sources/'Lang.java').read_text()
+        entries = re.findall(r'add\("([^"]+)","([^"]+)","([^"]+)"\);', table)
+        keys = {es for es, en, pt in entries}
+        self.assertEqual(len(keys), len(entries))
+        for es, en, pt in entries:
+            for translation in [en, pt]:
+                self.assertEqual(re.findall(r'%[.0-9]*[fs]', es),
+                                 re.findall(r'%[.0-9]*[fs]', translation))
+        for path in sources.glob('*.java'):
+            for key in re.findall(r'Lang.t\("([^"]+)"\)', path.read_text()):
+                self.assertIn(key, keys)
+
+    def test_no_audio_capture_or_global_volume(self):
+        manifest = ET.parse(MAIN / 'AndroidManifest.xml')
+        permissions = {n.get(ANDROID+'name') for n in manifest.findall('uses-permission')}
+        self.assertFalse({'android.permission.RECORD_AUDIO', 'android.permission.MODIFY_AUDIO_SETTINGS',
+                          'android.permission.READ_PHONE_STATE'} & permissions)
+        for file in (MAIN/'java').rglob('*.java'):
+            self.assertNotRegex(file.read_text(), r'\b(AudioRecord|MediaRecorder|setStreamVolume|adjustStreamVolume|adjustVolume|setMicrophoneMute)\b')
