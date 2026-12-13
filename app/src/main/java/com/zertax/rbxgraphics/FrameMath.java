@@ -5,6 +5,10 @@ public final class FrameMath {
   public final double fps, ms; public final long latest; public final int frames;
   Sample(double fps,double ms,long latest,int frames){this.fps=fps;this.ms=ms;this.latest=latest;this.frames=frames;}
  }
+ // SurfaceFlinger presentation timestamps and System.nanoTime use CLOCK_MONOTONIC.
+ static boolean fresh(Sample sample,long previous,long now){
+  return sample!=null && sample.latest>previous && sample.latest<=now && now-sample.latest<3000000000L;
+ }
  public static Sample parse(String raw) {
   TreeSet<Long> stamps=new TreeSet<>();
   if(raw==null)return null;

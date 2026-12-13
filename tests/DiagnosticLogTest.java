@@ -26,7 +26,7 @@ public class DiagnosticLogTest {
 
     public static void main(String[] args) throws Exception {
         GraphicsReport parser = new GraphicsReport(new FileInputStream("app/src/main/assets/graphics.rules"));
-        String raw = Files.readString(Paths.get("diagnostico.txt"));
+        String raw = Files.readString(Paths.get("tests/fixtures/graphics-synthetic.txt"));
         String paused = raw.substring(0, raw.indexOf("RenderView created[7]"));
         String historical = parser.diagnostic(filter(paused));
         require(historical.contains("Datos históricos") && historical.contains("PowerVR")
@@ -45,6 +45,20 @@ public class DiagnosticLogTest {
         fails("vacío", () -> filter("--------- beginning of main\n"));
         fails("ninguno gráfico", () -> filter("[FLog::Network] status"));
         fails("análisis", () -> parser.diagnostic(filter("[FLog::Graphics] Unknown capability 139264")));
+        String stats = filter("[FLog::Other] stats {\"qualityLevel\": 19, \"private\": true}");
+        require(!stats.contains("private") && parser.diagnostic(stats).contains("1–21) · 19"));
+        String query = filter("[DFLog::HttpTraceError] example?fps=24&qualityLevel=17&other=hidden");
+        require(query.trim().equals("qualityLevel=17"));
+        require(parser.diagnostic(query).contains("1–21) · 17"));
+        fails("ninguno gráfico", () -> filter("[DFLog::HttpTraceError] example?qualityLevel=22&other=value"));
+        String before = parser.diagnostic("qualityLevel=1");
+        String after = parser.diagnostic("GL Version: OpenGL ES 3.2\nqualityLevel=21\nActive MSAA: 4x");
+        require(GraphicsReport.compare(before,after).contains("1 → 21"));
+        require(GraphicsReport.compare(null,after).equals(after));
+        require(GraphicsReport.compare(after,after).contains("Sin diferencias"));
+        require(parser.evidence("FFlagDebugGraphicsPreferVulkan","True").equals("difiere"));
+        require(parser.evidence("FIntDebugForceMSAASamples","4").equals("coincide"));
+        require(parser.evidence("DFIntTaskSchedulerTargetFps","60").contains("sin evidencia"));
         System.out.println("DiagnosticLog: OK");
     }
 }

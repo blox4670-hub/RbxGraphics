@@ -12,9 +12,12 @@ final class DiagnosticLog {
     private static final Pattern GRAPHICS = Pattern.compile(
         "::(?:Graphics|FRM|Render|Quality|Gfx|Vulkan|OpenGL)", Pattern.CASE_INSENSITIVE);
     private static final Pattern DIRECT = Pattern.compile(
-        "^(?:RenderView |GL (?:Renderer|Version):|Vulkan (?:Device|Driver)|Window size:|"
+        "^(?:RenderView |GL (?:Renderer|Version):|Vulkan (?:Device|Driver)|Vulkan: |Terrain TextureAtlas |(?:Active |Effective )?Texture quality|.*PowerVR caps:|Window size:|"
         + "SceneManager: resizing|Video memory size:|Loaded \\d+ shaders|Excluded |"
         + "Ext: GL_|(?:Super)?HQ shaders|FRM|MSAA|Quality ?level|Graphics quality level)", Pattern.CASE_INSENSITIVE);
+    private static final Pattern LEVEL = Pattern.compile(
+        "(?<!texture)(?:^|[\\s,{;?&])\\\"?(?:FRM|graphics |internal )?quality ?level\\\"?\\s*[:=]\\s*\\\"?([1-9]|1\\d|2[01])\\\"?(?=$|[\\s,;}\\]&])",
+        Pattern.CASE_INSENSITIVE);
     private static final Pattern DENIED = Pattern.compile(
         "permission denied|permission denial|not permitted|access denied|EACCES|EPERM|requires .*permission",
         Pattern.CASE_INSENSITIVE);
@@ -35,7 +38,14 @@ final class DiagnosticLog {
             Matcher tag = TAG.matcher(line);
             boolean tagged = tag.find();
             String msg = tagged ? line.substring(tag.end()).trim() : line;
-            if (!(tagged && GRAPHICS.matcher(tag.group()).find()) && !DIRECT.matcher(msg).find()) continue;
+            boolean telemetry = msg.contains("://") || msg.contains("&") ||
+                    (tagged && !GRAPHICS.matcher(tag.group()).find() && !DIRECT.matcher(msg).find());
+            if (telemetry || (!tagged && !DIRECT.matcher(msg).find())) {
+                // Keep only the numeric observation from unrelated telemetry.
+                Matcher level = LEVEL.matcher(msg);
+                if (!level.find()) continue;
+                msg = "qualityLevel=" + level.group(1);
+            }
             // Repeated allocation and compilation warnings can evict the initialization.
             if (msg.isEmpty() || msg.startsWith("Allocating UBO ") || msg.startsWith("Error: shader ")
                     || msg.contains("has a non-empty infolog")) continue;

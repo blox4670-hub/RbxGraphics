@@ -113,7 +113,7 @@ public final class MonitorService extends Service {
    String label;
    try{
     FrameMath.Sample s=FrameMath.parse(Bridge.require().readFrameData());
-    if(s==null||s.latest==latest){label="FPS — · sin cuadros nuevos";}
+    if(!FrameMath.fresh(s,latest,System.nanoTime())){label="FPS — · sin cuadros nuevos";}
     else{
      latest=s.latest;min=Math.min(min,s.fps);max=Math.max(max,s.fps);sum+=s.fps;samples++;
      label=String.format(Locale.getDefault(),"%.1f FPS · %.1f ms\nMedia %.1f | mín %.1f | máx %.1f",s.fps,s.ms,sum/samples,min,max);

@@ -104,7 +104,7 @@ class Device:
             raise RuntimeError('Roblox no está abierto.')
         raw = self.adb('shell', 'logcat', '-d', '-v', 'raw', '--pid='+pid, '-s', 'Roblox')
         tags = re.compile(r'\[(?:F|DF)Log::(?:Graphics|FRM|Render|Quality)[^\]]*\]')
-        return graphics.report('\n'.join(line for line in raw.splitlines() if tags.search(line)))
+        return graphics.report('\n'.join(line for line in raw.splitlines() if tags.search(line) or graphics.RULES["level"].search(line)))
 
     def renderer(self):
         pid=self.adb('shell','pidof','-s',PACKAGE).strip()
@@ -119,7 +119,7 @@ class App:
         self.root=root;root.title('RbxGraphics · ADB companion');root.geometry('880x690');root.minsize(770,630);root.configure(bg='#10141e');self.device=Device();self.q=queue.Queue();self.busy=False;self.monitor=False;self.stop=threading.Event();self.last=0;self.samples=[];self.monitor_thread=None
         style=ttk.Style();style.theme_use('clam');style.configure('.',background='#1a2231',foreground='#ecf2fa',fieldbackground='#29364a',font=('Sans',10));style.configure('TButton',background='#29364a',foreground='#ecf2fa',padding=9);style.configure('Accent.TButton',background='#287d63',foreground='white');style.map('TButton',background=[('active','#3a4a60')]);style.configure('TCheckbutton',background='#1a2231');style.configure('TCombobox',fieldbackground='#29364a',background='#29364a',foreground='white');style.map('TCombobox',fieldbackground=[('readonly','#29364a')],foreground=[('readonly','white')]);style.configure('Horizontal.TScale',background='#1a2231',troughcolor='#29364a')
         outer=tk.Frame(root,bg='#10141e');outer.pack(fill='both',expand=True,padx=22,pady=17)
-        self.label(outer,'ZERTAX / LABS    •    0.1.5 ALPHA',10,'#78e0b1','#10141e').pack(anchor='w');self.label(outer,'RbxGraphics',29,'#ecf2fa','#10141e').pack(anchor='w');self.label(outer,'Configuración gráfica · Monitor ADB · Linux',11,'#a3afc2','#10141e').pack(anchor='w',pady=(0,12))
+        self.label(outer,'ZERTAX / LABS    •    0.1.6 ALPHA',10,'#78e0b1','#10141e').pack(anchor='w');self.label(outer,'RbxGraphics',29,'#ecf2fa','#10141e').pack(anchor='w');self.label(outer,'Configuración gráfica · Monitor ADB · Linux',11,'#a3afc2','#10141e').pack(anchor='w',pady=(0,12))
         viewport=tk.Frame(outer,bg='#10141e');viewport.pack(fill='both',expand=True)
         scroller=tk.Canvas(viewport,bg='#10141e',highlightthickness=0);scrollbar=ttk.Scrollbar(viewport,orient='vertical',command=scroller.yview);scrollbar.pack(side='right',fill='y');scroller.pack(side='left',fill='both',expand=True);scroller.configure(yscrollcommand=scrollbar.set)
         cols=tk.Frame(scroller,bg='#10141e');window=scroller.create_window((0,0),window=cols,anchor='nw')

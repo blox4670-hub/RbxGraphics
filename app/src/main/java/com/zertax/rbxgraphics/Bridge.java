@@ -6,7 +6,7 @@ import rikka.shizuku.Shizuku;
 final class Bridge {
  static volatile IGraphicsService remote;
  static boolean binding;
- static final Shizuku.UserServiceArgs args=new Shizuku.UserServiceArgs(new ComponentName("com.zertax.rbxgraphics",GraphicsService.class.getName())).processNameSuffix("graphics").daemon(false).version(5);
+ static final Shizuku.UserServiceArgs args=new Shizuku.UserServiceArgs(new ComponentName("com.zertax.rbxgraphics",GraphicsService.class.getName())).processNameSuffix("graphics").daemon(false).version(10);
  static final ServiceConnection connection=new ServiceConnection(){public void onServiceConnected(ComponentName n,IBinder b){remote=IGraphicsService.Stub.asInterface(b);binding=false;}public void onServiceDisconnected(ComponentName n){remote=null;binding=false;}};
  static void connect(){if(!Shizuku.pingBinder())return;if(Shizuku.checkSelfPermission()!=PackageManager.PERMISSION_GRANTED)return;if(Shizuku.getUid()!=2000)throw new IllegalStateException("Inicia Shizuku mediante ADB, no root");if(remote!=null&&!remote.asBinder().isBinderAlive())dead();if(remote==null&&!binding){binding=true;try{Shizuku.bindUserService(args,connection);}catch(RuntimeException e){binding=false;throw e;}}}
  static void dead(){remote=null;binding=false;}

@@ -59,6 +59,10 @@ final class GraphicsReport {
                     (key.equals("state") && "enabled".equalsIgnoreCase(m.group(2)));
                 data.put(m.group(1).toUpperCase(Locale.ROOT), enabled ? "Activado" : "Desactivado");
                 break;
+            case "caps":
+                data.put("ext", Boolean.parseBoolean(m.group(1)) ? "Admitido por el motor" : "No admitido por el motor");
+                data.put("hqSupport", Boolean.parseBoolean(m.group(2)) ? "Sí" : "No");
+                break;
             case "ext":
                 data.put(key, "Renderizado a textura (GL)");
                 break;
@@ -76,6 +80,48 @@ final class GraphicsReport {
 
     private String field(String key, String label) {
         return label + " · " + data.getOrDefault(key, "Desconocido") + "\n";
+    }
+
+    static String compare(String before, String after) {
+        if (before == null) return after;
+        StringBuilder result = new StringBuilder(after);
+        result.append("\n\nAntes → después · cambios observados");
+        if (before.startsWith("Última vista cerrada")) result.append("\nAntes: vista cerrada");
+        Map<String,String> fields = new HashMap<>();
+        for (String line : before.split("\n")) {
+            int split = line.indexOf(" · ");
+            if (split > 0) fields.put(line.substring(0,split),line.substring(split+3));
+        }
+        int changes = 0;
+        for (String line : after.split("\n")) {
+            int split = line.indexOf(" · ");
+            if (split < 0) continue;
+            String key = line.substring(0,split), value = line.substring(split+3);
+            String old = fields.get(key);
+            if (old == null || old.equals(value)) continue;
+            result.append("\n").append(key).append(" · ").append(old).append(" → ").append(value);
+            changes++;
+        }
+        if (changes == 0) result.append("\nSin diferencias en los campos disponibles.");
+        return result.toString();
+    }
+
+    String evidence(String key, String value) {
+        String observed;
+        String expected;
+        if (key.equals("DFIntTextureQualityOverride")) {
+            observed = data.get("texture");
+            expected = value;
+        } else if (key.equals("FIntDebugForceMSAASamples")) {
+            observed = data.get("active");
+            expected = value + "x";
+        } else if ((key.equals("FFlagDebugGraphicsPreferVulkan") ||
+                    key.equals("FFlagDebugGraphicsPreferOpenGL")) && value.equalsIgnoreCase("true")) {
+            observed = data.get("api");
+            expected = key.endsWith("Vulkan") ? "Vulkan" : "OpenGL";
+        } else return "sin evidencia directa";
+        if (observed == null) return "sin dato";
+        return observed.startsWith(expected) ? "coincide" : "difiere";
     }
 
     String report(String log) { return parse(log, false); }
@@ -111,6 +157,8 @@ final class GraphicsReport {
         String notice = closed ? "Última vista cerrada · Datos históricos de este proceso.\n" : "";
         return notice + (field("api","API") + field("gpu","GPU") + field("driver","Controlador")
             + field("HQ","HQ shaders") + field("SUPERHQ","SuperHQ shaders")
+            + field("hqSupport","Soporte HQ del motor")
+            + field("texture","Calidad de texturas") + field("atlas","Atlas del terreno")
             + field("surface","Superficie") + field("target","Resolución interna")
             + field("ratio","% de píxeles de la superficie") + field("memory","Memoria reportada")
             + field("level","Nivel interno (1–21)") + field("loaded","Shaders del último paquete")

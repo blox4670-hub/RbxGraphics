@@ -60,5 +60,16 @@ public final class GraphicsService extends IGraphicsService.Stub {
   String logs=run("/system/bin/logcat","-d","--pid="+pid,"-s","Roblox");String result="API aún no identificada";
   for(String line:logs.split("\\R")){if(line.contains("Vulkan Device:")&&!line.contains("Vendor")&&!line.contains("Driver")&&!line.contains("API"))result="Vulkan · "+line.substring(line.indexOf("Vulkan Device:")+14).trim();if(line.contains("GL Version:"))result=line.substring(line.indexOf("GL Version:")+12).trim();}return result;
  }catch(Exception e){return "Sin datos de renderizado";}}
+ @Override public String readPlaybackState() throws RemoteException {
+  try {
+   String activities=run("/system/bin/dumpsys","activity","activities");
+   String pid=StartupDetector.foreground(activities);
+   if(!pid.matches("[0-9]+"))return pid;
+   String logs=run("/system/bin/logcat","-d","-b","main","-b","events","-v","threadtime",
+       "-e","com[.]roblox[.]client|GameJoinUtil|Successfully joined game|Connection accepted from|Joining game |startGameWithJoinScript|leaveUGCGame|returnToAppShell|Teleporting to|TeleportStarted|startTeleport",
+       "-s","Roblox:V","wm_set_requested_orientation:I","wm_on_create_called:I");
+   return pid+" "+StartupDetector.signal(logs,pid);
+  }catch(Exception e){throw error(e);}
+ }
  @Override public String readGraphicsLog(){return DiagnosticLog.read();}
 }

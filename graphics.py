@@ -39,6 +39,9 @@ def report(log):
             elif key in ('off', 'on', 'state'):
                 enabled = key == 'on' or (key == 'state' and match[2].lower() == 'enabled')
                 values[match[1].upper()] = 'Activado' if enabled else 'Desactivado'
+            elif key == 'caps':
+                values['ext'] = 'Admitido por el motor' if match[1].lower() == 'true' else 'No admitido por el motor'
+                values['hqSupport'] = 'Sí' if match[2].lower() == 'true' else 'No'
             elif key == 'ext':
                 values['ext'] = 'Renderizado a textura (GL)'
             elif key == 'memory':
@@ -55,7 +58,8 @@ def report(log):
         values['ratio'] = '%.1f %%' % (100 * target[0] * target[1] / (surface[0] * surface[1]))
     return '\n'.join(label + ' · ' + values.get(key, 'Desconocido') for key, label in [
         ('api', 'API'), ('gpu', 'GPU'), ('driver', 'Controlador'), ('HQ', 'HQ shaders'),
-        ('SUPERHQ', 'SuperHQ shaders'), ('surface', 'Superficie'), ('target', 'Resolución interna'),
+        ('SUPERHQ', 'SuperHQ shaders'), ('hqSupport', 'Soporte HQ del motor'),
+        ('texture', 'Calidad de texturas'), ('atlas', 'Atlas del terreno'), ('surface', 'Superficie'), ('target', 'Resolución interna'),
         ('ratio', '% de píxeles de la superficie'), ('memory', 'Memoria reportada'),
         ('level', 'Nivel interno (1–21)'), ('loaded', 'Shaders del último paquete'),
         ('ext', 'MSAA en textura'), ('max', 'MSAA máximo reportado'), ('active', 'MSAA activo')])

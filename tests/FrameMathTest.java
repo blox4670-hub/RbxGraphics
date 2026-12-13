@@ -5,6 +5,8 @@ public class FrameMathTest {
  FrameMath.Sample s=FrameMath.parse(data);
  if(s==null || Math.abs(s.fps-30)>.01||s.frames!=3)throw new AssertionError();
  if(FrameMath.parse("0 0 0")!=null)throw new AssertionError();
+ if(!FrameMath.fresh(s,0,s.latest+1000) || FrameMath.fresh(s,s.latest,s.latest+1)
+    || FrameMath.fresh(s,0,s.latest+4000000000L) || FrameMath.fresh(null,0,s.latest))throw new AssertionError("stale frames");
  System.out.println("FrameMath: OK");
  }
 }

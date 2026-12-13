@@ -7,4 +7,5 @@ interface IGraphicsService {
  String readFrameData() = 3;
  String readRenderer() = 4;
  String readGraphicsLog() = 5;
+ String readPlaybackState() = 6;
 }

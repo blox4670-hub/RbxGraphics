@@ -1,0 +1,15 @@
+[FLog::Graphics] RenderView created[6]
+[FLog::Graphics] GL Renderer: PowerVR B-Series BXM-8-256
+[FLog::Graphics] Window size: 1080x2400
+[FLog::Graphics] SceneManager: resizing main targets to 965x2146
+[FLog::Graphics] RenderView destroyed[6]
+[FLog::Graphics] RenderView created[7]
+[FLog::Graphics] GL Version: OpenGL ES 3.2 build 1.15@6133110
+[FLog::Graphics] GL Renderer: PowerVR B-Series BXM-8-256
+[FLog::Graphics] Window size: 2400x1080
+[FLog::Graphics] SceneManager: resizing main targets to 2146x965
+[FLog::Graphics] Test - disabling HQ shaders
+[FLog::Graphics] Test - disabling SuperHQ shaders
+[FLog::Graphics] Video memory size: 67108864
+[FLog::Graphics] Loaded 1335 shaders from pack test
+[FLog::Graphics] Ext: GL_EXT_multisampled_render_to_texture

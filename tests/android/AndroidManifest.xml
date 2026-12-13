@@ -1,0 +1,5 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.zertax.rbxgraphics.audioprobe">
+ <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34"/>
+ <application android:label="RbxGraphics audio test"/>
+ <instrumentation android:name="com.zertax.rbxgraphics.AudioProbe" android:targetPackage="com.zertax.rbxgraphics"/>
+</manifest>
