@@ -6,7 +6,7 @@ android="$sdk/platforms/android-35/android.jar"
 out=$(mktemp -d)
 trap 'rm -f "$out/test.p12"' EXIT
 mkdir -p "$out/classes"
-javac --release 17 -cp "$android" -d "$out/classes" tests/android/ReductionProbe.java app/src/main/java/com/zertax/rbxgraphics/{StartupDetector,ClipPlayer,AudioClip,GameAudio,Lang}.java
+javac --release 17 -cp "$android" -d "$out/classes" tests/android/ReductionProbe.java app/src/main/java/com/zertax/rbxgraphics/{StartupDetector,ClipPlayer,AudioClip,GameAudio,Lang,EqualPower,PlaybackFocus,TransitionPlayback}.java
 jar cf "$out/test.jar" -C "$out/classes" .
 "$tools/d8" --min-api 26 --lib "$android" --output "$out" "$out/test.jar"
 cat > "$out/AndroidManifest.xml" <<'XML'

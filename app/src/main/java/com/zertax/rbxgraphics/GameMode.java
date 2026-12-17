@@ -10,16 +10,7 @@ final class GameMode {
     }
     static boolean pending(Context c){return prefs(c).contains(KEY);}
 
-    // The only change is selecting an existing mode. Never rewrite custom
-    // interventions, device_config, display refresh rates or game preferences.
-    static synchronized void standard(Context c) throws Exception {
-        if(pending(c))throw new IllegalStateException(Lang.t("Restaura el modo anterior"));
-        IGraphicsService service=Bridge.require();
-        String mode=service.gameMode();
-        if(mode.equals("standard"))return;
-        if(!prefs(c).edit().putString(KEY,mode).commit())throw new IllegalStateException();
-        service.selectMode(mode,"standard");
-    }
+    // Recovery for sessions created by earlier versions.
     static synchronized void restore(Context c) throws Exception {
         String old=prefs(c).getString(KEY,null);
         if(old==null)return;

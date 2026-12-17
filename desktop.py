@@ -13,7 +13,7 @@ LAYER_RE = re.compile(r'SurfaceView\[com\.roblox\.client/[^\]]+\]\(BLAST\)(?:#\d
 
 LOD_PRESETS={'Original':None,'Reducción moderada':(125,250,375,500),'Reducción alta':(50,100,150,200)}
 
-def make_config(api='auto', grass=None, gray=False, msaa=None, texture=None, target_fps=None, lod='Original'):
+def make_config(api='auto', grass=None, gray=False, msaa=None, texture=None, lod='Original'):
     assert api in ('auto','vulkan','opengl')
     out = {}
     if api != 'auto':
@@ -24,9 +24,6 @@ def make_config(api='auto', grass=None, gray=False, msaa=None, texture=None, tar
     if gray: out['FFlagDebugSkyGray']='True'
     if msaa is not None: out['FIntDebugForceMSAASamples']=str(msaa)
     if texture is not None: out.update(DFFlagTextureQualityOverrideEnabled='True',DFIntTextureQualityOverride=str(texture))
-    if target_fps is not None:
-        if type(target_fps) is not int or target_fps not in (60,90,120): raise ValueError('Objetivo FPS inválido')
-        out['DFIntTaskSchedulerTargetFps']=target_fps
     if lod not in LOD_PRESETS: raise ValueError('LOD inválido')
     if LOD_PRESETS[lod] is not None:
         for suffix,distance in zip(('', 'L12', 'L23', 'L34'),LOD_PRESETS[lod]):
@@ -129,8 +126,8 @@ class App:
         c=self.card(left,'01  /  Conexión');self.status=tk.StringVar(value='Sin conectar');self.label(c,self.status,12,'#78e0b1').pack(anchor='w');ttk.Button(c,text='Conectar ADB',command=lambda:self.job(self.device.connect)).pack(fill='x',pady=6)
         c=self.card(left,'02  /  Perfiles');r=tk.Frame(c,bg='#1a2231');r.pack(fill='x');
         for label,mode in [('Rendimiento',0),('Equilibrado',1),('Original',2)]:ttk.Button(r,text=label,command=lambda m=mode:self.profile(m)).pack(side='left',fill='x',expand=True,padx=2)
-        self.api=tk.StringVar(value='auto');self.grass_enabled=tk.BooleanVar(value=False);self.grass=tk.IntVar(value=40);self.gray=tk.BooleanVar(value=False);self.msaa=tk.StringVar(value='Original');self.texture=tk.StringVar(value='Original');self.target_fps=tk.StringVar(value='Original');self.lod=tk.StringVar(value='Original');
-        c=self.card(left,'03  /  Motor y entorno');self.combo(c,'API gráfica',self.api,['auto','vulkan','opengl']);self.combo(c,'Objetivo FPS (experimental)',self.target_fps,['Original','60','90','120']);self.combo(c,'Calidad geométrica (CSG LOD)',self.lod,list(LOD_PRESETS));ttk.Checkbutton(c,text='Personalizar distancia del césped',variable=self.grass_enabled).pack(anchor='w',pady=4)
+        self.api=tk.StringVar(value='auto');self.grass_enabled=tk.BooleanVar(value=False);self.grass=tk.IntVar(value=40);self.gray=tk.BooleanVar(value=False);self.msaa=tk.StringVar(value='Original');self.texture=tk.StringVar(value='Original');self.lod=tk.StringVar(value='Original');
+        c=self.card(left,'03  /  Motor y entorno');self.combo(c,'API gráfica',self.api,['auto','vulkan','opengl']);self.combo(c,'Calidad geométrica (CSG LOD)',self.lod,list(LOD_PRESETS));ttk.Checkbutton(c,text='Personalizar distancia del césped',variable=self.grass_enabled).pack(anchor='w',pady=4)
         self.grass_label=self.label(c,'40 studs',11,'#78e0b1');self.grass_label.pack(anchor='w');ttk.Scale(c,from_=0,to=300,variable=self.grass,command=lambda v:self.grass_label.config(text=f'{int(float(v))} studs')).pack(fill='x');ttk.Checkbutton(c,text='Cielo gris',variable=self.gray).pack(anchor='w',pady=4)
         c=self.card(left,'04  /  Experimental');self.combo(c,'MSAA solicitado (sin confirmar)',self.msaa,['Original','1','2','4','8']);self.combo(c,'Texturas solicitadas (sin confirmar)',self.texture,['Original','0','1','2','3'])
         c=self.card(right,'05  /  Monitor de rendimiento');self.fps=tk.StringVar(value='— FPS');self.ft=tk.StringVar(value='Frametime —');self.temp=tk.StringVar(value='Batería —');self.label(c,self.fps,31,'#78e0b1').pack(anchor='w');self.label(c,self.ft,11).pack(anchor='w');self.label(c,self.temp,12).pack(anchor='w',pady=8);self.stats=tk.StringVar(value='Media —  |  Mín —  |  Máx —');self.label(c,self.stats,11).pack(anchor='w');self.canvas=tk.Canvas(c,height=100,bg='#10141e',highlightthickness=0);self.canvas.pack(fill='x',pady=8);ttk.Button(c,text='Iniciar monitor',command=self.start_monitor).pack(fill='x');ttk.Button(c,text='Detener monitor',command=self.stop_monitor).pack(fill='x',pady=4);self.label(c,'Pausa automática del monitor a 45 °C de batería.',9,'#a3afc2').pack(anchor='w')
@@ -145,7 +142,7 @@ class App:
     def card(self,parent,name):
         c=tk.Frame(parent,bg='#1a2231',padx=14,pady=9);c.pack(fill='x',pady=(0,8));self.label(c,name,13,'#ecf2fa').pack(anchor='w',pady=(0,6));return c
     def combo(self,c,title,var,values):self.label(c,title,10,'#a3afc2').pack(anchor='w');ttk.Combobox(c,textvariable=var,values=values,state='readonly').pack(fill='x',pady=(2,5))
-    def profile(self,m):self.api.set('auto' if m==2 else 'vulkan');self.grass_enabled.set(m!=2);self.grass.set(0 if m==0 else 40);self.grass_label.config(text=f'{self.grass.get()} studs');self.gray.set(m==0);self.msaa.set('Original');self.texture.set('Original');self.target_fps.set('Original');self.lod.set('Original');self.feedback.set('Perfil seleccionado. Aplica para guardarlo.')
+    def profile(self,m):self.api.set('auto' if m==2 else 'vulkan');self.grass_enabled.set(m!=2);self.grass.set(0 if m==0 else 40);self.grass_label.config(text=f'{self.grass.get()} studs');self.gray.set(m==0);self.msaa.set('Original');self.texture.set('Original');self.lod.set('Original');self.feedback.set('Perfil seleccionado. Aplica para guardarlo.')
     def job(self,fn,diagnostic=False):
         if self.busy or self.monitor or (self.monitor_thread and self.monitor_thread.is_alive()):self.feedback.set('Detén el monitor y espera otras operaciones.');return
         if diagnostic:self.report.set('Leyendo Logcat…')
@@ -158,7 +155,7 @@ class App:
     def apply(self):
         if not self.device.serial: self.feedback.set('Conecta ADB primero.');return
         if not messagebox.askyesno('Aplicar','Se guardará el JSON y se cerrará Roblox. ¿Continuar?'):return
-        cfg=make_config(self.api.get(),self.grass.get() if self.grass_enabled.get() else None,self.gray.get(),None if self.msaa.get()=='Original' else int(self.msaa.get()),None if self.texture.get()=='Original' else int(self.texture.get()),None if self.target_fps.get()=='Original' else int(self.target_fps.get()),self.lod.get());self.job(lambda:self.device.apply(cfg))
+        cfg=make_config(self.api.get(),self.grass.get() if self.grass_enabled.get() else None,self.gray.get(),None if self.msaa.get()=='Original' else int(self.msaa.get()),None if self.texture.get()=='Original' else int(self.texture.get()),self.lod.get());self.job(lambda:self.device.apply(cfg))
     def confirm_restore(self):
         if messagebox.askyesno('Restaurar','¿Restaurar la copia y cerrar Roblox?'):self.job(self.device.restore)
     def start_monitor(self):

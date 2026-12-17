@@ -2,7 +2,6 @@ package com.zertax.rbxgraphics;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.TimeUnit;
-import org.json.JSONObject;
 import android.os.RemoteException;
 import java.util.regex.*;
 
@@ -44,22 +43,16 @@ public final class GraphicsService extends IGraphicsService.Stub {
   else {if(json.length()>65536)throw new IOException("Archivo demasiado grande"); try(FileOutputStream f=new FileOutputStream(CONFIG)){f.write(json.getBytes(StandardCharsets.UTF_8));} if(!json.equals(readConfig()))throw new IOException("No se pudo verificar el archivo");}
   run("/system/bin/am","force-stop","com.roblox.client"); layer=null; return json==null?"Restaurado: sin archivo":"Archivo guardado y verificado. Roblox cerrado.";
  }
- @Override public synchronized String applyConfig(String api,int min,int max,boolean gray,int msaa,int texture,int targetFps,int lod) throws RemoteException {try{
-  if(!api.equals("auto")&&!api.equals("vulkan")&&!api.equals("opengl"))throw new IllegalArgumentException("API inválida");
-  if((!(min==-1&&max==-1)&&(min<0||max<min||max>1000))||!(msaa==0||msaa==1||msaa==2||msaa==4||msaa==8)||texture< -1||texture>3)throw new IllegalArgumentException("Valores inválidos");
-  if(targetFps!=0)throw new IllegalArgumentException("Objetivo FPS inválido");
-  if(lod<0||lod>2)throw new IllegalArgumentException("LOD inválido");
-  JSONObject j=new JSONObject(); if(!api.equals("auto")){j.put("FFlagDebugGraphicsPreferVulkan",api.equals("vulkan")?"True":"False");j.put("FFlagDebugGraphicsPreferOpenGL",api.equals("opengl")?"True":"False");}
-  if(max!=-1){j.put("FIntFRMMinGrassDistance",String.valueOf(min));j.put("FIntFRMMaxGrassDistance",String.valueOf(max));}
-  if(gray)j.put("FFlagDebugSkyGray","True");if(msaa>0)j.put("FIntDebugForceMSAASamples",String.valueOf(msaa));if(texture>=0){j.put("DFFlagTextureQualityOverrideEnabled","True");j.put("DFIntTextureQualityOverride",String.valueOf(texture));}
-  if(lod!=0){
-   int[] distances=lod==1?new int[]{125,250,375,500}:new int[]{50,100,150,200};
-   String prefix="DFIntCSGLevelOfDetailSwitchingDistance";
-   String[] suffixes={"","L12","L23","L34"};
-   for(int i=0;i<suffixes.length;i++)j.put(prefix+suffixes[i],distances[i]);
-  }
-  return write(j.toString());
+ @Override public synchronized String applyConfig(String api,int min,int max,boolean gray,int msaa,int texture,int lod) throws RemoteException {try{
+  return write(new GraphicsProfile(api,min,max,gray,msaa,texture,lod).json());
  }catch(Exception e){throw error(e);}}
+ @Override public synchronized String applyImportedConfig(String json) throws RemoteException {
+  if(json==null)throw new RemoteException("Configuración JSON inválida");
+  FastFlags.Review review=FastFlags.inspect(json);
+  if(!review.usable() || !review.json().equals(json))
+   throw new RemoteException("Configuración JSON inválida");
+  try{return write(json);}catch(Exception e){throw error(e);}
+ }
  @Override public synchronized String restoreConfig(String original) throws RemoteException {try{return write(original);}catch(Exception e){throw error(e);}}
  private String findLayer(String list){
   Pattern pat=Pattern.compile("SurfaceView\\[com\\.roblox\\.client/[^\\]]+\\]\\(BLAST\\)(?:#[0-9]+)?");
@@ -117,6 +110,15 @@ public final class GraphicsService extends IGraphicsService.Stub {
  private String playback;
  private long sampledAt;
  private final Object playbackLock=new Object();
+ @Override public boolean isRobloxForeground() throws RemoteException {
+  try{return foregroundPid().matches("[0-9]+");}
+  catch(Exception e){throw error(e);}
+ }
+
+ private String foregroundPid() throws Exception {
+  return StartupDetector.foreground(run("/system/bin/dumpsys","activity","activities"));
+ }
+
  @Override public String readPlaybackState() throws RemoteException {
   synchronized(playbackLock){
    if(playback!=null && System.nanoTime()-sampledAt<150_000_000L)return playback;
@@ -127,8 +129,7 @@ public final class GraphicsService extends IGraphicsService.Stub {
  }
  private String queryPlayback() throws RemoteException {
   try {
-   String activities=run("/system/bin/dumpsys","activity","activities");
-   String pid=StartupDetector.foreground(activities);
+   String pid=foregroundPid();
    if(!pid.matches("[0-9]+")){closeStream();return pid;}
    lastUse=System.nanoTime();
    if(stream==null || !stream.isAlive() || !pid.equals(streamPid)){

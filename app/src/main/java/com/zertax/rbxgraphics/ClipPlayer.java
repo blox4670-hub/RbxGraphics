@@ -2,9 +2,7 @@ package com.zertax.rbxgraphics;
 
 import android.content.Context;
 import android.content.SharedPreferences;
-import android.media.AudioAttributes;
 import android.media.MediaPlayer;
-import android.media.AudioFocusRequest;
 import android.media.AudioManager;
 import android.net.Uri;
 import android.os.Handler;
@@ -26,8 +24,7 @@ final class ClipPlayer {
     private float lastGain, fadeFrom;
     private final Runnable tick = this::step;
 
-    private final AudioManager audio;
-    private final AudioFocusRequest request;
+    private final PlaybackFocus focus;
     private boolean focused, awaitingFocus;
     private Runnable afterFade;
     private float appliedVolume;
@@ -39,6 +36,46 @@ final class ClipPlayer {
     private int fadeDuration;
     private long startedAt;
     private boolean timing;
+    private final boolean oneShot;
+    private boolean played;
+    private Runnable afterMenuFade;
+    private boolean primed;
+    private float mixGain=1;
+    private final GameAudio.Ramp mixRecovery=new GameAudio.Ramp();
+    private boolean blending;
+
+    boolean playing(){return playing && !released;}
+    boolean preparing(){return !released && (clip==null || seeking);}
+    int elapsed(){return playing()?Math.max(0,media.getCurrentPosition()-(int)began):0;}
+    int remaining(){return playing()?Math.max(0,clip.end-media.getCurrentPosition()):0;}
+    float level(){
+        return Math.max(0,Math.min(100,prefs.getInt(oneShot?"transitionVolume":"volume",40)))/100f;
+    }
+
+    void mix(float gain){
+        blending=true;
+        mixGain=gain;
+        mixRecovery.reset(100,SystemClock.elapsedRealtime());
+        refreshVolume();
+    }
+
+    void clearMix(boolean recover){
+        if(!blending)return;
+        blending=false;
+        if(recover && playing){
+            long now=SystemClock.elapsedRealtime();
+            mixRecovery.reset(Math.round(mixGain*100),now);
+            mixRecovery.set(100,now);
+            main.removeCallbacks(tick);
+            main.post(tick);
+        }
+        mixGain=1;
+        refreshVolume();
+    }
+
+    private void refreshVolume(){
+        if(playing && !released)volume(lastGain);
+    }
 
     void enableTiming(){timing=true;}
     private void mark(String event){
@@ -67,11 +104,18 @@ final class ClipPlayer {
 
     private boolean callActive(){
         // Includes ringing, cellular and VoIP calls. Never request phone state or audio input.
-        return audio.getMode()!=AudioManager.MODE_NORMAL;
+        return focus.inCall();
     }
 
-    private void focusChanged(int change) {
+    void focusChanged(int change) {
         if (released || (!focused && !awaitingFocus)) return;
+        if (change < 0) {
+            if (oneShot) {
+                interrupt();
+                return;
+            }
+            cancelHandoff();
+        }
         if(change==AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK && focused
              && prefs.getBoolean("autoReduce",false) && !callActive()){
             focusDuck=true;
@@ -103,7 +147,7 @@ final class ClipPlayer {
             focused=awaitingFocus=false;
             focusDuck=false;
             reduction.set(scenePercent,SystemClock.elapsedRealtime());
-            audio.abandonAudioFocusRequest(request);
+            focus.drop(this);
         }
     }
 
@@ -116,11 +160,33 @@ final class ClipPlayer {
         silence(true,false);
     }
 
+    void handOff(Runnable callback) {
+        if (released) return;
+        if (!awaitingFocus && !callActive()) afterMenuFade=callback;
+        silence(true,true);
+    }
+
+    void cancelHandoff() {
+        afterMenuFade=null;
+    }
+
+    private void handoffIfSilent() {
+        Runnable callback=afterMenuFade;
+        afterMenuFade=null;
+        if(callback!=null)callback.run();
+    }
+
+    private void interrupt() {
+        release();
+        done.run();
+    }
+
     private void paused() {
         if (!wanted) abandon();
         Runnable callback=afterFade;
         afterFade=null;
         if (callback!=null) callback.run();
+        else if (afterMenuFade!=null) handoffIfSilent();
         else if (wanted && !awaitingFocus) {
             wanted=false;
             play();
@@ -128,45 +194,69 @@ final class ClipPlayer {
     }
 
     ClipPlayer(Context context, SharedPreferences prefs, Runnable done, Runnable error) {
+        this(context,prefs,done,error,false);
+    }
+
+    ClipPlayer(Context context, SharedPreferences prefs, Runnable done, Runnable error, boolean oneShot) {
+        this(context,prefs,done,error,oneShot,new PlaybackFocus(context));
+    }
+
+    ClipPlayer(Context context, SharedPreferences prefs, Runnable done, Runnable error,
+               boolean oneShot, PlaybackFocus focus) {
+        this.oneShot=oneShot;
+        this.focus=focus;
         this.context=context;
         this.prefs=prefs;
         this.done=done;
         this.error=error;
-        audio=context.getSystemService(AudioManager.class);
-        AudioAttributes attributes=new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
-            .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build();
-        request=new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
-            .setAudioAttributes(attributes).setOnAudioFocusChangeListener(this::focusChanged,main)
-            .setWillPauseWhenDucked(true).build();
+
     }
 
     void prepare() {
+        prepareAt(-1);
+    }
+
+    int positionForResume() {
+        return playing() ? media.getCurrentPosition() : saved;
+    }
+
+    void prepareAt(int position) {
         try {
-            media.setAudioAttributes(request.getAudioAttributes());
+            media.setAudioAttributes(focus.attributes());
             media.setOnErrorListener((p,w,e)->{ fail(Lang.t("No se pudo reproducir el audio.")); return true; });
             media.setOnCompletionListener(p->{ if (playing && !seeking) end(); });
             media.setOnSeekCompleteListener(p->{
                 if (released) return;
                 seeking=false;
+                primed=oneShot;
                 if (wanted) begin();
             });
             media.setOnPreparedListener(p->{
                 if (released) return;
                 try {
-                    clip=new AudioClip(p.getDuration(),prefs.getInt("fromSec",0)*1000,
-                        prefs.getInt("toSec",0)*1000,prefs.getInt("fadeIn",10)*100,prefs.getInt("fadeOut",10)*100);
-                    saved=clip.start;
-                    if (wanted) seek();
-                } catch (IllegalArgumentException e) { fail(e.getMessage()); }
+                    clip=new AudioClip(p.getDuration(),prefs.getInt(oneShot?"transitionFrom":"fromSec",0)*1000,
+                        prefs.getInt(oneShot?"transitionTo":"toSec",0)*1000,
+                        prefs.getInt(oneShot?"transitionFadeIn":"fadeIn",10)*100,
+                        prefs.getInt(oneShot?"transitionFadeOut":"fadeOut",10)*100);
+                    saved=clip.entry(position,false);
+                    if (wanted || oneShot) seek();
+                } catch (IllegalArgumentException e) {
+                    fail(Lang.t("Revisa inicio y fin del fragmento.")+" ("+p.getDuration()/1000.0+" s)");
+                }
             });
-            media.setDataSource(context,Uri.parse(prefs.getString("song","")));
+            media.setDataSource(context,Uri.parse(oneShot?transitionSource(prefs):prefs.getString("song","")));
             media.prepareAsync();
         } catch (Exception e) { fail(Lang.t("Audio inaccesible. Vuelve a importarlo.")); }
     }
 
+    static String transitionSource(SharedPreferences prefs) {
+        return prefs.getString("transitionSong",prefs.getString("song",""));
+    }
+
     void play() {
-        if (released || wanted || afterFade!=null) return;
+        if (released || wanted || afterFade!=null || (oneShot && played)) return;
         wanted=true;
+        played=true;
         if(playing && fading>=0 && returning){
             // A very short visit may end while fading. Complete a short tail
             // before seeking, rather than waiting several more seconds.
@@ -181,7 +271,8 @@ final class ClipPlayer {
         saved=clip.entry(saved,returning && prefs.getBoolean("restartSong",true));
         returning=false;
         finished=false;
-        seek();
+        if(oneShot && primed)begin();
+        else seek();
     }
 
     private void seek() {
@@ -194,10 +285,14 @@ final class ClipPlayer {
         main.removeCallbacks(resumeAfterCall);
         if(playing || seeking || clip==null)return;
         if(callActive()){
+            if(oneShot){
+                interrupt();
+                return;
+            }
             main.postDelayed(resumeAfterCall,500);
             return;
         }
-        if (!focused && audio.requestAudioFocus(request)!=AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
+        if (!focused && !focus.acquire(this)) {
             fail(Lang.t("Android no concedió el foco de audio."));
             return;
         }
@@ -219,7 +314,11 @@ final class ClipPlayer {
         wanted=false;
         main.removeCallbacks(resumeAfterCall);
         returning |= experience;
-        if (!playing) { abandon(); return; }
+        if (!playing) {
+            abandon();
+            handoffIfSilent();
+            return;
+        }
         if (!smooth || clip.fadeOut==0) pauseNow();
         else if (fading<0) {
             fading=SystemClock.elapsedRealtime();
@@ -250,7 +349,7 @@ final class ClipPlayer {
         float multiplier=reduction.value(SystemClock.elapsedRealtime());
         // Releasing ducking cannot raise the volume during a fade-out.
         if(fading>=0)multiplier=fadeLimit=Math.min(fadeLimit,multiplier);
-        appliedVolume=gain*gain*prefs.getInt("volume",40)/100f*multiplier;
+        appliedVolume=gain*gain*level()*multiplier*mixGain*mixRecovery.value(SystemClock.elapsedRealtime());
         media.setVolume(appliedVolume,appliedVolume);
     }
 
@@ -262,6 +361,11 @@ final class ClipPlayer {
         if(now>=nextCallCheck){
             nextCallCheck=now+200;
             if(callActive()){
+                if(oneShot){
+                    interrupt();
+                    return;
+                }
+                cancelHandoff();
                 abandon();
                 pauseNow();
                 return;
@@ -274,7 +378,7 @@ final class ClipPlayer {
         }
         volume(gain);
         int untilFade=clip.end-pos-clip.fadeOut;
-        int delay=(reduction.changing(now) || fading>=0 || pos-began<clip.fadeIn || untilFade<=0) ? 25 : Math.min(200,untilFade);
+        int delay=(reduction.changing(now) || mixRecovery.changing(now) || fading>=0 || pos-began<clip.fadeIn || untilFade<=0) ? 25 : Math.min(200,untilFade);
         main.postDelayed(tick,Math.min(delay,clip.end-pos));
     }
 
@@ -286,7 +390,7 @@ final class ClipPlayer {
         saved=clip.start;
         fading=-1;
         if (!wanted || afterFade!=null) paused();
-        else if (prefs.getBoolean("loopSong",false)) seek();
+        else if (!oneShot && prefs.getBoolean("loopSong",false)) seek();
         else if (wanted) {
             abandon();
             finished=true;
@@ -310,6 +414,7 @@ final class ClipPlayer {
         main.removeCallbacksAndMessages(null);
         abandon();
         afterFade=null;
+        cancelHandoff();
         media.release();
     }
 }

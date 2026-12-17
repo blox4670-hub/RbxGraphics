@@ -17,6 +17,17 @@ public class AudioClipTest {
             try { new AudioClip(6000,2000,end,0,0); throw new AssertionError(); }
             catch (IllegalArgumentException expected) {}
         }
-        System.out.println("AudioClip: OK");
+        EqualPower start=new EqualPower(0,1,1);
+        EqualPower end=new EqualPower(1,1,1);
+        check(start.outgoing==1 && start.incoming==0);
+        check(end.outgoing<1e-6f && end.incoming==1);
+        for(int step=0;step<=100;step++){
+            float progress=step/100f;
+            EqualPower normal=new EqualPower(progress,.4f,.4f);
+            check(Math.abs(normal.outgoing*normal.outgoing+normal.incoming*normal.incoming-1)<1e-6);
+            EqualPower maxVolume=new EqualPower(progress,1,1);
+            check(maxVolume.outgoing+maxVolume.incoming<=1.000001f);
+        }
+        System.out.println("AudioClip y fundido cruzado: OK");
     }
 }

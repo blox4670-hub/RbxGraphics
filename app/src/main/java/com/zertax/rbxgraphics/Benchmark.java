@@ -8,7 +8,7 @@ final class Benchmark {
     private String pid;
     final List<Double> frames = new ArrayList<>();
     final List<Double> graph = new ArrayList<>();
-    boolean standard, manual;
+    boolean manual;
     int skipped;
     private long nextBoundary=1_000_000_000L;
     private int bucketFrames;

@@ -25,6 +25,8 @@ class GraphicsTest(unittest.TestCase):
                         'app/src/main/java/com/zertax/rbxgraphics/GameAudio.java', 'tests/GameAudioTest.java',
                         'app/src/main/java/com/zertax/rbxgraphics/Benchmark.java', 'tests/BenchmarkTest.java',
                         'app/src/main/java/com/zertax/rbxgraphics/AudioClip.java', 'tests/AudioClipTest.java',
+                        'app/src/main/java/com/zertax/rbxgraphics/FastFlags.java', 'tests/FastFlagsTest.java',
+                        'app/src/main/java/com/zertax/rbxgraphics/EqualPower.java',
                         'tests/GraphicsReportTest.java', 'tests/DiagnosticLogTest.java'], cwd=ROOT, check=True)
 
     def check_both(self, raw, *expected):
@@ -46,6 +48,9 @@ class GraphicsTest(unittest.TestCase):
 
     def test_audio_clip(self):
         subprocess.run(["java", "-cp", self.tmp.name, "com.zertax.rbxgraphics.AudioClipTest"], check=True)
+
+    def test_fastflags(self):
+        subprocess.run(["java", "-cp", self.tmp.name, "com.zertax.rbxgraphics.FastFlagsTest"], check=True)
 
     def test_startup(self):
         subprocess.run(["java", "-cp", self.tmp.name, "com.zertax.rbxgraphics.StartupDetectorTest"], check=True)

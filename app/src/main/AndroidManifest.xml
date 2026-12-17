@@ -4,11 +4,22 @@
  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
  <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
- <queries><package android:name="com.roblox.client"/><package android:name="moe.shizuku.privileged.api"/></queries>
+ <queries>
+  <package android:name="com.roblox.client"/>
+  <package android:name="moe.shizuku.privileged.api"/>
+  <package android:name="com.faststrap.client"/>
+  <package android:name="com.faststrap.dev"/>
+ </queries>
  <application android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round" android:label="RbxGraphics" android:theme="@style/AppTheme" android:allowBackup="false">
-  <activity android:name=".MainActivity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>
-  <service android:name=".MusicService" android:exported="false" android:foregroundServiceType="mediaPlayback"/>
+  <activity android:name=".MainActivity" android:exported="true"
+      android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>
+  <service android:name=".MusicService" android:exported="false" android:foregroundServiceType="mediaPlayback|specialUse">
+   <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="User-enabled Roblox menu detection with a visible stop action while no audio player is active"/>
+  </service>
   <service android:name=".MonitorService" android:exported="false" android:foregroundServiceType="specialUse"><property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="User requested FPS and battery temperature overlay for a running game"/></service>
+  <service android:name=".RobloxOrientationService" android:exported="false" android:foregroundServiceType="specialUse">
+   <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="User-selected temporary orientation overlay for Roblox while it is in the foreground"/>
+  </service>
   <provider android:name="rikka.shizuku.ShizukuProvider" android:authorities="${applicationId}.shizuku" android:multiprocess="false" android:enabled="true" android:exported="true" android:permission="android.permission.INTERACT_ACROSS_USERS_FULL"/>
  </application>
 </manifest>

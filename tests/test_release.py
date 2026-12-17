@@ -28,7 +28,7 @@ class ReleaseTests(unittest.TestCase):
     def test_services_private(self):
         app = ET.parse(MAIN / 'AndroidManifest.xml').find('application')
         services = {s.attrib[ANDROID+'name']: s for s in app.findall('service')}
-        for name in ['.MusicService', '.MonitorService']:
+        for name in ['.MusicService', '.MonitorService', '.RobloxOrientationService']:
             self.assertEqual(services[name].attrib[ANDROID+'exported'], 'false')
 
     def test_assets(self):
@@ -56,3 +56,12 @@ class ReleaseTests(unittest.TestCase):
                           'android.permission.READ_PHONE_STATE'} & permissions)
         for file in (MAIN/'java').rglob('*.java'):
             self.assertNotRegex(file.read_text(), r'\b(AudioRecord|MediaRecorder|setStreamVolume|adjustStreamVolume|adjustVolume|setMicrophoneMute)\b')
+
+    def test_custom_json_requires_explicit_confirmation(self):
+        source = (MAIN / 'java/com/zertax/rbxgraphics/MainActivity.java').read_text()
+        self.assertIn('setPositiveButton(Lang.t("Aplicar JSON"),(d,w)->confirmImportedFlags(json))', source)
+        self.assertEqual(source.count('applyImportedFlags(json)'), 1)
+        confirm = source.split('private void confirmImportedFlags(String json)', 1)[1].split('private boolean isTooHot()', 1)[0]
+        self.assertIn('setNegativeButton(Lang.t("Cancelar"),null)', confirm)
+        self.assertIn('setPositiveButton(Lang.t("Aceptar y aplicar"),(dialog,which)->applyImportedFlags(json))', confirm)
+        self.assertIn('no garantiza su funcionamiento ni la ausencia de sanciones', confirm)

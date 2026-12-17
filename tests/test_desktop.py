@@ -33,21 +33,11 @@ class Test(unittest.TestCase):
         prefix='DFIntCSGLevelOfDetailSwitchingDistance'
         self.assertFalse(any(k.startswith(prefix) for k in d.make_config()))
         for name,values in [('Reducción moderada',(125,250,375,500)),('Reducción alta',(50,100,150,200))]:
-            config=d.make_config('vulkan',0,True,target_fps=60,lod=name)
+            config=d.make_config('vulkan',0,True,lod=name)
             self.assertEqual(tuple(config[prefix+s] for s in ('','L12','L23','L34')),values)
-            self.assertEqual(config['DFIntTaskSchedulerTargetFps'],60)
+            self.assertNotIn('DFIntTaskSchedulerTargetFps',config)
             self.assertEqual(config['FFlagDebugSkyGray'],'True')
         with self.assertRaises(ValueError):d.make_config(lod='inválido')
-    def test_target_fps(self):
-        key='DFIntTaskSchedulerTargetFps'
-        self.assertNotIn(key,d.make_config())
-        for fps in (60,90,120):
-            config=d.make_config('vulkan',0,True,target_fps=fps)
-            self.assertEqual(config[key],fps)
-            self.assertEqual(config['FFlagDebugSkyGray'],'True')
-            self.assertEqual(config['FIntFRMMaxGrassDistance'],'0')
-        for invalid in (0,240,999,True,'120'):
-            with self.assertRaises(ValueError):d.make_config(target_fps=invalid)
     def test_fps(self):
         raw='0 0 0\n1 2000000000 3\n1 2033333333 3\n1 2066666666 3\n1 2033333333 3\n1 9223372036854775807 3'
         self.assertAlmostEqual(d.frame_math(raw)[0],30,places=3)

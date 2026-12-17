@@ -54,6 +54,12 @@ final class StartupDetector {
         "(?m)^\\s*(?:topResumedActivity|mResumedActivity|ResumedActivity)[:= ]+ActivityRecord\\{[^\\n]*? u\\d+ ([^/ ]+)/");
     private static final Pattern APP_PROCESS = Pattern.compile(
         "(?m)app=ProcessRecord\\{[^\\n]*? (\\d+):com\\.roblox\\.client/");
+    private static final Pattern PLAYBACK_SAMPLE = Pattern.compile("(\\d+) (?:OPEN|MENU|LOADING|GAME|TRANSFER|RETURN)");
+
+    static String pidOf(String sample) {
+        java.util.regex.Matcher match = PLAYBACK_SAMPLE.matcher(sample);
+        return match.matches() ? match.group(1) : null;
+    }
 
     static String foreground(String activities) {
         java.util.regex.Matcher top = RESUMED.matcher(activities);
@@ -122,6 +128,36 @@ final class StartupDetector {
 
     int pollDelay() { return nextDelay; }
     boolean pendingReturn(){return menuSince>=0;}
+    boolean atMenu(){return pid!=null && !inGame;}
+
+    /** Arm only from a known menu, and spend the cue on the first entry signal. */
+    static final class Transition {
+        enum Decision { NORMAL, START, KEEP }
+        private boolean armed, entering;
+
+        void disarm(){armed=entering=false;}
+
+        Decision observe(String sample, boolean atMenu) {
+            int separator=sample.indexOf(' ');
+            String signal=separator<0?"":sample.substring(separator+1);
+            if (atMenu && (signal.equals("OPEN") || signal.equals("MENU") || signal.equals("RETURN"))) {
+                armed=true;
+                entering=false;
+                return Decision.NORMAL;
+            }
+            if (signal.equals("LOADING") || signal.equals("GAME")) {
+                if (armed) {
+                    armed=false;
+                    entering=true;
+                    return Decision.START;
+                }
+                return entering?Decision.KEEP:Decision.NORMAL;
+            }
+            if (signal.equals("TRANSFER")) armed=false;
+            entering=false;
+            return Decision.NORMAL;
+        }
+    }
 
     Action update(String sample, long elapsed) {
         nextDelay=900;

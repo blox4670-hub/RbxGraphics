@@ -9,12 +9,44 @@ public class StartupDetectorTest {
     static String sample(String logs) {
         return "1234 "+StartupDetector.signal(logs,"1234");
     }
+    private static void transition() {
+        StartupDetector.Transition cue=new StartupDetector.Transition();
+        var normal=StartupDetector.Transition.Decision.NORMAL;
+        var start=StartupDetector.Transition.Decision.START;
+        var keep=StartupDetector.Transition.Decision.KEEP;
+        check(cue.observe("1234 GAME",false),normal);
+        check(cue.observe("1234 OPEN",true),normal);
+        check(cue.observe("1234 LOADING",false),start);
+        check(cue.observe("1234 LOADING",false),keep);
+        check(cue.observe("1234 GAME",false),keep);
+        check(cue.observe("1234 TRANSFER",false),normal);
+        check(cue.observe("1234 GAME",false),normal);
+        check(cue.observe("1234 MENU",false),normal);
+        check(cue.observe("1234 MENU",true),normal);
+        check(cue.observe("1234 LOADING",false),start);
+        check(cue.observe("1234 RETURN",false),normal);
+        check(cue.observe("1234 LOADING",false),normal);
+        check(cue.observe("1234 RETURN",true),normal);
+        check(cue.observe("1234 GAME",false),start);
+        check(cue.observe("UNKNOWN",false),normal);
+        check(cue.observe("1234 GAME",false),normal);
+        check(cue.observe("AWAY",false),normal);
+        check(cue.observe("1234 OPEN",true),normal);
+        cue.disarm();
+        check(cue.observe("1234 GAME",false),normal);
+    }
+
     public static void main(String[] args) {
+        transition();
         String activities="  topResumedActivity=ActivityRecord{abc123 u0 com.roblox.client/.ActivityNativeMain t100}\n"
             +"app=ProcessRecord{abc456 1234:com.roblox.client/u0a100}";
         check(StartupDetector.foreground(activities),"1234");
         check(StartupDetector.foreground(activities.replace("client/.", "client.other/.")),"AWAY");
         check(StartupDetector.foreground(""),"UNKNOWN");
+        check(StartupDetector.pidOf("4321 OPEN"),"4321");
+        check(StartupDetector.pidOf("4321 MENU"),"4321");
+        if(StartupDetector.pidOf("AWAY")!=null || StartupDetector.pidOf("4321 UNKNOWN")!=null)
+            throw new AssertionError("A new visit requires a usable Roblox signal");
 
         // Synthetic events matching Android threadtime formatting.
         String create="01-01 10:00:00.000  1234  1234 I wm_on_create_called: [1000,com.roblox.client.ActivityNativeMain,performCreate,72,0]\n";

@@ -21,7 +21,6 @@ public final class MonitorService extends Service {
  private boolean visible;
  static volatile boolean active;
  private volatile boolean running;
- private boolean initialized;
  private volatile int generation;
  private long latest=0;
  private double min=Double.MAX_VALUE,max=0,sum=0;
@@ -44,7 +43,7 @@ public final class MonitorService extends Service {
    android.widget.Toast.makeText(this,Lang.t("Detén el monitor primero"),android.widget.Toast.LENGTH_LONG).show();
    return START_NOT_STICKY;
   }
-  if(seconds!=0){bench=new Benchmark(seconds);bench.standard=i.getBooleanExtra("standard",false);started=SystemClock.elapsedRealtime();}
+  if(seconds!=0){bench=new Benchmark(seconds);started=SystemClock.elapsedRealtime();}
   if(running){if(!visible&&!showOverlay()){stopSelf();return START_NOT_STICKY;}updateNotification();return START_NOT_STICKY;}
   NotificationManager nm=getSystemService(NotificationManager.class);
   nm.createNotificationChannel(new NotificationChannel(CHANNEL,Lang.t("Monitor de FPS"),NotificationManager.IMPORTANCE_LOW));
@@ -152,13 +151,6 @@ public final class MonitorService extends Service {
    finishRun("Tiempo agotado");
    return "";
   }
-  if(!initialized){
-   if(bench.standard){
-    try{GameMode.standard(this);}
-    catch(Exception e){finishRun("Game Mode no disponible");return "";}
-   }
-   initialized=true;
-  }
   int epoch=generation;
   if(!measuring){
    bench.sample("AWAY","",System.nanoTime(),null,-1);
@@ -228,16 +220,7 @@ public final class MonitorService extends Service {
  }
  @Override public void onDestroy(){
   running=false;h.removeCallbacksAndMessages(null);capture.shutdownNow();hideOverlay();
-  // Serialize restoration behind any in-flight mode change, including cancellation.
-  if(bench!=null && bench.standard){
-   worker.execute(()->{
-    try{GameMode.restore(getApplicationContext());}
-    catch(Exception e){h.post(()->android.widget.Toast.makeText(getApplicationContext(),
-       Lang.t("Restaura el modo anterior"),android.widget.Toast.LENGTH_LONG).show());}
-    finally{active=false;}
-   });
-   worker.shutdown();
-  }else{active=false;worker.shutdownNow();}
+  active=false;worker.shutdownNow();
   stopForeground(STOP_FOREGROUND_REMOVE);super.onDestroy();
  }
 }

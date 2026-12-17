@@ -19,6 +19,10 @@ final class GameAudio {
     static final class Ramp {
         private float start=1f, target=1f;
         private long changed;
+        void reset(int percent,long now){
+            start=target=Math.max(0,Math.min(100,percent))/100f;
+            changed=now;
+        }
         void set(int percent,long now){
             float next=Math.max(0,Math.min(100,percent))/100f;
             if(next==target)return;

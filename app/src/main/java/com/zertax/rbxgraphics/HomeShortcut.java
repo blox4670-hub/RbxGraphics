@@ -52,7 +52,8 @@ final class HomeShortcut {
         String old=settings.getString(key,null);
         settings.edit().putString(key,uri==null?null:uri.toString()).apply();
         if(old!=null && !old.equals(settings.getString(key,null)) &&
-           !old.equals(settings.getString("song",null)))try{
+           !old.equals(settings.getString("song",null)) &&
+           !old.equals(settings.getString("transitionSong",null)))try{
             resolver.releasePersistableUriPermission(Uri.parse(old),Intent.FLAG_GRANT_READ_URI_PERMISSION);
         }catch(SecurityException ignored){}
     }

@@ -16,7 +16,7 @@ final class Results {
     static void save(Context c, Benchmark b) throws JSONException {
         JSONArray old = history(c);
         JSONArray runs = new JSONArray().put(new JSONObject()
-                .put("manual",b.manual).put("method","window").put("mode",b.standard?"standard":"unchanged").put("gaps",b.skipped)
+                .put("manual",b.manual).put("method","window").put("mode","unchanged").put("gaps",b.skipped)
                 .put("csv",b.result(System.currentTimeMillis())).put("fps",new JSONArray(b.graph)));
         for (int i=0; i<Math.min(19,old.length()); i++) runs.put(old.get(i));
         c.getSharedPreferences("bench",0).edit().putString("runs",runs.toString()).apply();
